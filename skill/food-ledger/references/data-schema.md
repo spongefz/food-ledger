@@ -7,7 +7,7 @@
 ```js
 {
   batches: [ { id, name, qty, remaining, unit, unitPrice, amount, date, time } ],  // 采购批次（先买先扣按 date 升序；展示按 date+time 新到旧，用完沉底）
-  meals:   [ { id, date, dish, people, members:[memberId], total, perPerson, items:[{name,qty,unit,cost}] } ],
+  meals:   [ { id, date, slot, dish, people, members:[memberId], total, perPerson, items:[{name,qty,unit,cost}] } ],
   waste:   [ { date, name, qty, unit, cost } ],        // 报废，不计入餐费
   standards: [ { id, name, alias, units:{ '个':4, '颗':45 }, note } ],  // 换算标准
   recipes: [ { id, name, people, note, items:[{name,qty,unit}] } ],     // 菜谱（1 份的量）
@@ -38,6 +38,7 @@
 |---|---|---|
 | id | 是 | 唯一 block id |
 | date | 否 | 缺省今天 |
+| slot | 否 | 餐次时段：早餐 / 午餐 / 下午 / 晚餐，缺省为空 |
 | dish | 是 | 菜名（也是「存菜谱」时的默认名） |
 | people | 否 | 几人吃，缺省 1 |
 | items[].name/qty/unit | 是 | 用量；**不要写金额**，由库存单价自动算 |
