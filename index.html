@@ -1,0 +1,1741 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#F5F1E9">
+<title>食材账本 · 入库 / 出库 / 分摊</title>
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Sans+SC:wght@400;500;700&display=swap">
+<style>
+  :root{
+    --bg:#F5F1E9; --card:#FFFDF8; --ink:#221F1B; --ink2:#4A443C;
+    --muted:#8B8274; --line:#E8E0D2; --green:#2F6B4F; --green-s:#E3EEE7;
+    --clay:#C05F2C; --clay-s:#F7E7DC;
+    --shadow:0 1px 2px rgba(60,48,32,.05),0 8px 24px -12px rgba(60,48,32,.18);
+    --r:16px; --pad:20px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  html{overflow-x:clip}
+  body{
+    background:
+      radial-gradient(1200px 500px at 8% -10%, #FFFBF2 0%, transparent 60%),
+      radial-gradient(900px 500px at 100% 0%, #F2F7F2 0%, transparent 55%),
+      var(--bg);
+    color:var(--ink);
+    font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    font-size:15px; line-height:1.6; -webkit-font-smoothing:antialiased;
+    min-height:100vh;
+  }
+  .wrap{max-width:1080px;margin:0 auto;padding:28px var(--pad) 60px}
+  header.top{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:22px}
+  .brand h1{margin:0;font-size:26px;letter-spacing:.5px;font-weight:700}
+  .brand h1 .dot{color:var(--green)}
+  .brand p{margin:4px 0 0;color:var(--muted);font-size:13px}
+  .top-actions{display:flex;gap:8px;flex-wrap:wrap}
+  button{font-family:inherit;font-size:14px;cursor:pointer;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink2);
+    padding:8px 14px;transition:.16s;line-height:1.3}
+  button:hover{border-color:#CFC4B0;transform:translateY(-1px)}
+  button.primary{background:var(--green);border-color:var(--green);color:#fff;font-weight:500}
+  button.primary:hover{background:#285942}
+  button.ghost{background:transparent}
+  button.danger{color:var(--clay);border-color:#EFD3C3}
+  button.danger:hover{background:var(--clay-s)}
+  button.sm{padding:5px 10px;font-size:13px;border-radius:8px}
+
+  .navfill{position:fixed;left:0;right:0;top:0;height:0;background:#FFFCF6;border-bottom:1px solid var(--line);
+    z-index:29;opacity:0;transition:opacity .18s;pointer-events:none}
+  .navwrap{position:sticky;top:0;z-index:30;padding:10px 0 12px}
+  .navrow{max-width:1080px;margin:0 auto;padding:0;display:flex;justify-content:flex-start}
+  nav.tabs{display:inline-flex;gap:4px;background:var(--card);border:1px solid var(--line);
+    border-radius:12px;padding:4px;box-shadow:var(--shadow);transition:background .18s,border-color .18s,box-shadow .18s}
+  .navwrap.stuck nav.tabs{background:transparent;border-color:transparent;box-shadow:none}
+  nav.tabs button{border:none;background:transparent;padding:9px 18px;border-radius:9px;white-space:nowrap;
+    color:var(--muted);font-weight:500;text-align:center}
+  nav.tabs button.on{background:var(--green);color:#fff}
+  nav.tabs button:not(.on):hover{background:#F1EBE0;color:var(--ink)}
+
+  .grid{display:grid;gap:14px}
+  .stats{grid-template-columns:repeat(4,1fr)}
+  .stats3{grid-template-columns:repeat(3,1fr)}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+  .stat .k{font-size:12.5px;color:var(--muted);letter-spacing:.3px}
+  .stat .v{font-size:26px;font-weight:700;margin-top:6px;font-variant-numeric:tabular-nums;letter-spacing:-.3px}
+  .stat .s{font-size:12px;color:var(--muted);margin-top:2px}
+  .stat.g .v{color:var(--green)} .stat.c .v{color:var(--clay)}
+  .stat::after{content:"";position:absolute;right:-20px;top:-20px;width:70px;height:70px;border-radius:50%;background:var(--green-s);opacity:.5}
+  .stat.c::after{background:var(--clay-s)}
+
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:18px 20px;margin-top:14px}
+  .panel h2{margin:0 0 14px;font-size:16px;font-weight:700;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .panel h2 .tagline{font-weight:400;font-size:12.5px;color:var(--muted)}
+  .two{display:grid;grid-template-columns:1.1fr .9fr;gap:14px}
+
+  .bars{display:grid;gap:10px}
+  .bar-row{display:grid;grid-template-columns:76px 1fr 66px;align-items:center;gap:10px;font-size:13.5px}
+  .bar-row .nm{color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bar-track{height:10px;background:#F0EAE0;border-radius:6px;overflow:hidden}
+  .bar-fill{height:100%;border-radius:6px;background:linear-gradient(90deg,#3E7C5E,#79AF8B);transition:width .5s ease}
+  .bar-row .amt{text-align:right;font-variant-numeric:tabular-nums;color:var(--ink2)}
+
+  .lowlist{display:grid;gap:8px}
+  .low{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 12px;border-radius:11px;background:#FBF6EC;border:1px dashed #EDDFC6;font-size:13.5px}
+  .low b{font-weight:600}
+  .low .badge{background:var(--clay);color:#fff;font-size:11.5px;padding:2px 8px;border-radius:20px;white-space:nowrap}
+
+  .empty{padding:34px 10px;text-align:center;color:var(--muted);font-size:13.5px}
+  .empty .big{font-size:32px;margin-bottom:8px;opacity:.55}
+
+  .form{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;align-items:end}
+  .fld{display:flex;flex-direction:column;gap:5px;min-width:0}
+  .fld label{font-size:12px;color:var(--muted);letter-spacing:.2px}
+  input,select,textarea{font-family:inherit;font-size:14px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);width:100%;transition:.15s}
+  input:focus,select:focus,textarea:focus{outline:none;border-color:#9BBBA6;box-shadow:0 0 0 3px rgba(47,107,79,.1)}
+  input::placeholder,textarea::placeholder{color:#BDB3A3}
+  .span2{grid-column:span 2}
+
+  .paste{border:1px dashed #CFDCD3;background:linear-gradient(180deg,#F8FCF9,#F5FAF6);border-radius:13px;padding:13px 14px;margin-bottom:16px}
+  .paste .ph{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap}
+  .paste .ph b{font-size:14px;color:var(--green)}
+  .paste .ph span{font-size:12px;color:var(--muted)}
+  .paste textarea{background:#fff;min-height:96px;resize:vertical;line-height:1.7;font-size:14px}
+  .paste .act{display:flex;gap:8px;margin-top:9px;flex-wrap:wrap}
+
+  .group{border:1px solid var(--line);border-radius:14px;margin-bottom:12px;overflow:hidden;background:#fff}
+  .group-h{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 14px;background:#FBF8F1;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .group-h .n{font-weight:600;font-size:14.5px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .group-h .n .q{font-weight:500;color:var(--green);font-variant-numeric:tabular-nums}
+  .group-h .vt{font-size:12.5px;color:var(--muted)}
+  .batch{display:grid;grid-template-columns:76px 1fr auto;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px dashed #F0EADD;font-size:13.5px}
+  .batch .mid{min-width:0}
+  .batch .midrow{display:flex;justify-content:space-between;gap:10px;margin-top:5px;color:var(--muted);font-size:12.5px;font-variant-numeric:tabular-nums}
+  .batch:last-child{border-bottom:none}
+  .batch .d{color:var(--muted);font-variant-numeric:tabular-nums;font-size:12.5px}
+  .batch .track{height:8px;background:#F0EAE0;border-radius:5px;overflow:hidden;margin-top:4px}
+  .batch .fll{height:100%;background:linear-gradient(90deg,#4F8B6C,#8CBB9C);border-radius:5px}
+  .batch .fll.low{background:linear-gradient(90deg,#D08A57,#E3B183)}
+  .batch .qty{font-variant-numeric:tabular-nums;font-weight:500}
+  .batch .qty small{color:var(--muted);font-weight:400}
+  .batch .mrow{display:flex;align-items:center;gap:12px;margin-top:5px}
+  .batch .mrow .track{flex:1 1 auto;min-width:50px;margin-top:0}
+  .batch .pr,.batch .am{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .batch .am{color:#5D564B}
+  .chip{display:inline-block;font-size:11px;padding:1px 7px;border-radius:20px;margin-left:6px;vertical-align:1px;white-space:nowrap}
+  .chip.first{background:var(--green-s);color:var(--green)}
+  .chip.lowc{background:var(--clay-s);color:var(--clay)}
+  .batch .ops{display:flex;align-items:center;justify-content:flex-end;gap:6px;white-space:nowrap;transform:translateY(7px)}
+  .batch .ops .sm{padding:3px 7px;font-size:12px}
+
+  .rows{display:grid;gap:8px;margin:12px 0}
+  .rowline{display:grid;grid-template-columns:1.6fr .7fr .7fr 34px;gap:8px;align-items:center}
+  .rowline .x{border:none;background:#F7F2E9;border-radius:9px;color:var(--muted);width:34px;height:36px;line-height:1;font-size:16px;padding:0}
+  .rowline .x:hover{background:var(--clay-s);color:var(--clay)}
+  .preview{margin-top:14px;border:1px solid #D9E6DD;background:linear-gradient(180deg,#F6FBF7,#F2F8F3);border-radius:14px;padding:16px 18px}
+  .preview h3{margin:0 0 12px;font-size:14.5px;color:var(--green);font-weight:700;letter-spacing:.3px}
+  .pline{padding:10px 0;border-bottom:1px dashed #DCE9E0;font-size:13.5px}
+  .pline:last-of-type{border-bottom:none}
+  .pline .ph{display:flex;justify-content:space-between;gap:10px}
+  .pline .ph b{font-weight:600}
+  .pline .sub{color:var(--muted);font-size:12.5px;margin-top:3px;line-height:1.5}
+  .sumrow{display:flex;justify-content:space-between;gap:10px;align-items:baseline;padding-top:12px;border-top:1px solid #D3E3D8;margin-top:6px}
+  .sumrow .lbl{color:var(--ink2);font-size:14px}
+  .sumrow .big{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--ink)}
+  .split{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap}
+  .sp{background:#fff;border:1px solid #DCE9E0;border-radius:11px;padding:8px 14px;font-size:13px;color:var(--ink2)}
+  .sp b{font-size:17px;font-variant-numeric:tabular-nums;color:var(--green);margin-left:6px}
+  .warn{margin-top:10px;background:#FDF3EC;border:1px solid #F2D9C8;color:#9C4B22;border-radius:10px;padding:8px 12px;font-size:13px}
+
+  table.rec{width:100%;border-collapse:collapse;font-size:13.5px}
+  table.rec th{text-align:left;font-weight:500;color:var(--muted);font-size:12.5px;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+  table.rec td{padding:11px 10px;border-bottom:1px solid #F2ECE1;vertical-align:middle}
+  table.rec tr:last-child td{border-bottom:none}
+  table.rec td.n{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+  table.rec td.money{font-variant-numeric:tabular-nums;font-weight:600}
+  table.rec td.per{font-variant-numeric:tabular-nums;color:var(--green);font-weight:600}
+  table.rec .dish{font-weight:500}
+  table.rec .det{color:var(--muted);font-size:12px;margin-top:2px}
+  .who{display:inline-block;background:#F1EDE3;color:var(--ink2);border-radius:20px;padding:1px 9px;font-size:12px;font-variant-numeric:tabular-nums}
+  .totline{display:flex;justify-content:space-between;align-items:baseline;padding-top:12px;margin-top:6px;border-top:1px solid var(--line);font-size:13.5px;color:var(--ink2)}
+  .totline b{font-size:19px;font-variant-numeric:tabular-nums;color:var(--ink)}
+
+  .mask{position:fixed;inset:0;background:rgba(38,30,20,.42);display:flex;align-items:center;justify-content:center;padding:20px;z-index:100;backdrop-filter:blur(2px)}
+  .mask.hidden{display:none}
+  .modal{background:#FFFDF8;border-radius:18px;max-width:560px;width:100%;padding:22px;box-shadow:0 20px 60px -20px rgba(0,0,0,.4);max-height:86vh;overflow:auto}
+  .modal h3{margin:0 0 6px;font-size:17px}
+  .modal p.hint{margin:0 0 14px;font-size:13px;color:var(--muted);line-height:1.6}
+  .modal textarea{width:100%;min-height:170px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;line-height:1.6;padding:11px;border:1px solid var(--line);border-radius:11px;background:#FCFAF5;resize:vertical}
+  .modal .foot{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+
+  .rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+  .rcard{border:1px solid var(--line);border-radius:14px;background:#fff;padding:13px 14px;display:flex;flex-direction:column;gap:9px}
+  .rhead{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .rhead b{font-size:15.5px}
+  .ritems{display:flex;flex-wrap:wrap;gap:6px}
+  .rit{background:#F7F3EA;border:1px solid #EDE4D4;border-radius:20px;padding:2px 10px;font-size:12.5px;color:var(--ink2);white-space:nowrap}
+  .rit i{font-style:normal;color:var(--green);margin-left:4px;font-size:11.5px}
+  .rfoot{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;border-top:1px dashed #EFE7D9;padding-top:9px;margin-top:auto}
+  .rcost{font-size:13px;color:var(--ink2);font-variant-numeric:tabular-nums}
+  .rcost em{font-style:normal;color:var(--clay);font-size:12px;margin-left:6px}
+  .rops{display:flex;gap:6px;flex-wrap:wrap}
+  .owrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 2px;border-bottom:1px dashed #F0EADD;font-size:13.5px;flex-wrap:wrap}
+  .owrow:last-child{border-bottom:none}
+  .owrow .nm2 b{font-weight:600}
+  .owrow .nm2 i{font-style:normal;color:var(--muted);font-size:12px;margin-left:6px}
+  .owrow .amt2{font-variant-numeric:tabular-nums;font-weight:600;color:var(--clay)}
+  .owrow .amt2.zero{color:var(--muted);font-weight:400}
+  .chip.owe{background:#FBEDE3;color:#9C4B22}
+  .chip.paidc{background:var(--green-s);color:var(--green)}
+  details.settledbox{margin-top:14px;border-top:1px dashed var(--line);padding-top:8px}
+  details.settledbox summary{cursor:pointer;color:var(--muted);font-size:13px;list-style:none;padding:4px 0}
+  details.settledbox summary::-webkit-details-marker{display:none}
+  details.settledbox summary::before{content:"▸ ";font-size:11px}
+  details.settledbox[open] summary::before{content:"▾ "}
+  .stdlist{display:block}
+  .stdrow{display:grid;grid-template-columns:1.1fr .8fr 1.7fr auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px dashed #F0EADD;font-size:13.5px}
+  .stdrow:last-child{border-bottom:none}
+  .stdrow .snm b{font-weight:600}
+  .stdrow .snm i{font-style:normal;display:block;color:var(--muted);font-size:12px;margin-top:1px}
+  .stdrow .scv{color:var(--ink2);font-variant-numeric:tabular-nums;font-size:13px}
+  .stdrow .snt{color:var(--muted);font-size:12.5px;line-height:1.55}
+  .rquick{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+  .rquick button{background:var(--green-s);border-color:#CFE1D5;color:var(--green)}
+  .tips{font-size:12.5px;color:var(--muted);margin-top:12px;line-height:1.7}
+  .tips code{background:#F1ECE2;padding:1px 5px;border-radius:5px;font-family:ui-monospace,Menlo,monospace;font-size:12px;color:#7A5C3B}
+  .banner{display:flex;align-items:center;justify-content:space-between;gap:12px;background:linear-gradient(90deg,#FBF3E4,#F8F4E9);border:1px solid #EBDFC7;border-radius:13px;padding:11px 14px;margin-bottom:14px;font-size:13px;color:#7A5C3B;flex-wrap:wrap}
+  footer{text-align:center;color:#B4AB9B;font-size:12px;margin-top:34px;padding:0 12px}
+  .hidden{display:none!important}
+
+  @media(max-width:820px){
+    .stats{grid-template-columns:repeat(2,1fr)}
+    .stats3{grid-template-columns:repeat(2,1fr)}
+    .stats3 .stat:nth-child(3){grid-column:span 2}
+    .two{grid-template-columns:1fr}
+    .form{grid-template-columns:repeat(2,1fr)}
+    .span2{grid-column:span 2}
+    .rgrid{grid-template-columns:1fr}
+    .stdrow{grid-template-columns:1fr auto;gap:4px 10px;padding:9px 0}
+    .stdrow .scv{grid-column:1;color:var(--green);font-size:12.5px}
+    .stdrow .snt{display:none}
+    .stdrow .ops{grid-row:1 / span 2;grid-column:2;align-self:center}
+    .batch{grid-template-columns:52px 1fr auto;align-items:center;gap:8px;padding:9px 12px}
+    .batch .mrow{flex-wrap:wrap;gap:2px 8px;margin-top:4px}
+    .batch .mrow .track{flex:1 1 100%}
+    .batch .am{margin-left:auto}
+    .batch .ops{transform:none}
+  }
+  @media(max-width:640px){
+    :root{--pad:12px}
+    body{font-size:14.5px}
+    .wrap{padding:16px var(--pad) 46px}
+    header.top{flex-direction:column;gap:12px;margin-bottom:16px}
+    .brand h1{font-size:21px}
+    .brand p{font-size:12px}
+    .top-actions{width:100%}
+    .top-actions button{flex:1;padding:9px 8px;font-size:13.5px}
+    .navwrap{padding:8px 0 10px}
+    nav.tabs{gap:2px}
+    nav.tabs button{padding:8px 10px;font-size:13px}
+    nav.tabs button{padding:8px 4px;font-size:12.5px;border-radius:8px}
+    nav.tabs button{padding:8px 10px;font-size:13px;flex:1}
+    .panel{padding:15px 14px;border-radius:14px}
+    .panel h2{font-size:15px}
+    .stat{padding:13px 14px;border-radius:13px}
+    .stat .v{font-size:21px}
+    .stat .k{font-size:12px}
+    .stat::after{width:52px;height:52px}
+    .rowline{grid-template-columns:1fr 58px 58px 34px;gap:6px}
+    .bar-row{grid-template-columns:64px 1fr 58px;gap:8px;font-size:13px}
+    .sumrow .big{font-size:21px}
+    .preview{padding:14px}
+    table.rec thead{display:none}
+    table.rec, table.rec tbody, table.rec tr, table.rec td{display:block;width:100%}
+    table.rec tr{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:9px;background:#fff}
+    table.rec td{border:none;padding:3px 0;display:flex;justify-content:space-between;align-items:baseline;gap:10px;text-align:left!important}
+    table.rec td::before{content:attr(data-l);color:var(--muted);font-size:12px;flex:0 0 auto}
+    table.rec td:first-child{font-weight:600;color:var(--ink);font-size:13px}
+    table.rec td:first-child::before{content:none}
+    table.rec td:last-child{justify-content:flex-end;padding-top:6px}
+    table.rec td:last-child::before{content:none}
+    .cellwrap{min-width:0;text-align:right}
+    .cellwrap .dish{font-weight:600}
+    .cellwrap .det{line-height:1.5}
+    .modal{padding:18px;border-radius:16px}
+    .modal textarea{min-height:140px;font-size:12px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <h1>食材账本 <span class="dot">·</span> 我家冰箱</h1>
+      <p>小票入库 → 先买先扣出库 → 这餐成本与人均分摊</p>
+    </div>
+    <div class="top-actions">
+      <button class="ghost" data-act="import">导入录入</button>
+      <button class="ghost" data-act="export">导出备份</button>
+    </div>
+  </header>
+
+  <div class="navfill" id="navfill"></div>
+  <div class="navwrap">
+    <div class="navrow">
+      <nav class="tabs" id="tabs">
+        <button data-tab="overview" class="on">总览</button>
+        <button data-tab="inventory">食材库</button>
+        <button data-tab="recipes">菜谱</button>
+        <button data-tab="records">餐次记录</button>
+        <button data-tab="meal">记一餐</button>
+      </nav>
+    </div>
+  </div>
+
+  <div id="app"></div>
+
+  <footer>数据只存在这台设备的浏览器里 · 换设备用「导出备份 / 导入录入」搬家</footer>
+</div>
+
+<div class="mask hidden" id="mask"><div class="modal" id="modal"></div></div>
+
+<script>
+/* ================= 基础 ================= */
+var KEY = 'foodledger.v3';
+function norm(s){ return String(s||'').replace(/\s+/g,'').toLowerCase(); }
+function money(n){ return '¥' + (Math.round((n||0)*100)/100).toFixed(2); }
+function num(n){ return String(Math.round((n||0)*100)/100); }
+function price(n){ n = n||0; if(n >= 1) return '¥' + n.toFixed(2); if(n >= 0.1) return '¥' + n.toFixed(3); return '¥' + n.toFixed(4); }
+function pad(n){ return String(n).padStart(2,'0'); }
+function fmtDate(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+function today(){ return fmtDate(new Date()); }
+function shiftDays(n){ var d = new Date(); d.setDate(d.getDate()+n); return fmtDate(d); }
+function monthKey(s){ return String(s||'').slice(0,7); }
+function thisMonth(){ return today().slice(0,7); }
+function uid(){ return Date.now() + Math.floor(Math.random()*1000); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
+/* =========================================================
+   对话侧写入区：我在对话里读好小票，就写进下面的 PENDING，
+   你刷新页面 → 自动入库，不用粘贴、不用点链接。
+   每个块有唯一 id，入过就记进 state.applied，不会重复。
+   ========================================================= */
+var PENDING_MEALS = [];
+var PENDING = [];
+
+/* =========================================================
+   食材标准：把「3 个辣椒」「1 颗蒜」换算成克（市面常见规格估算）
+   ========================================================= */
+var DEFAULT_STANDARDS = [
+ { id:'std-xiaomila', name:'小米椒', alias:'小米辣/指天椒', units:{'个':4}, note:'小米辣单果 3.5–5g，小个实测约 2.3g/个，这里取 4g' },
+ { id:'std-luosijiao', name:'螺丝椒', alias:'螺丝辣椒', units:{'个':80}, note:'螺丝椒单果常见 76–97g，取 80g' },
+ { id:'std-qingjiao', name:'青椒', alias:'尖椒/杭椒', units:{'个':100}, note:'菜椒、尖椒单果约 100–150g，取 100g（估算）' },
+ { id:'std-dasuan', name:'紫皮大蒜', alias:'大蒜/蒜', units:{'瓣':4,'颗':45}, note:'一瓣 3–4.2g 取 4g；一整头约 45g' },
+ { id:'std-xiangcong', name:'香葱', alias:'小葱/葱', units:{'根':10}, note:'一根 8–12g，取 10g（估算）' },
+ { id:'std-jidan', name:'鸡蛋', alias:'', units:{'个':50}, note:'一个鸡蛋约 50g' },
+ { id:'std-tudou', name:'黄心土豆', alias:'土豆/马铃薯', units:{'个':200}, note:'中等个约 200g' },
+ { id:'std-shengcai', name:'生菜', alias:'', units:{'颗':300}, note:'一颗约 300g（估算）' },
+ { id:'std-jiang', name:'生姜', alias:'姜', units:{'片':3,'块':20}, note:'一片约 3g，一块约 20g（估算）' },
+ { id:'std-yuntun', name:'小云吞', alias:'云吞/馄饨', units:{'只':8}, note:'盒马 409g/50 只 ≈ 8.2g/只' },
+ { id:'std-zhurou', name:'猪肉（前腿肉）', alias:'猪肉/前腿肉', units:{'盒':400}, note:'盒马一盒常见 400g，按你买到的规格改' },
+ { id:'std-guamian', name:'龙须挂面', alias:'挂面', units:{'袋':800}, note:'按包装 800g/袋' }
+];
+
+/* 对话侧写入：菜谱（我把配方写进来，你刷新即存） */
+var PENDING_RECIPES = [];
+/* 对话侧写入：收款（他说「室友把钱给我了」，我写进这里） */
+var PENDING_PAYMENTS = [];
+
+
+function normalizeState(s){
+  s = s || {};
+  s.batches = (s.batches||[]).map(function(b){
+    var qty = +b.qty || 0;
+    return { id: b.id || uid(), name: String(b.name||'').trim(), unit: b.unit || '份',
+      qty: qty, remaining: (b.remaining === undefined ? qty : +b.remaining),
+      unitPrice: +b.unitPrice || 0,
+      amount: (b.amount !== undefined ? +b.amount : qty * (+b.unitPrice || 0)),
+      date: b.date || today() };
+  });
+  if(!Array.isArray(s.members) || !s.members.length){
+    s.members = [ { id:'me', name:'我', me:true }, { id:'m1', name:'室友', me:false } ];
+  }else{
+    s.members = s.members.map(function(m){ return { id:String(m.id || uid()), name:String(m.name||'').trim()||'成员', me: !!m.me }; });
+    if(!s.members.some(function(m){ return m.me; })) s.members[0].me = true;
+  }
+  s.payments = (s.payments||[]).map(function(p){
+    return { id:p.id || uid(), memberId:String(p.memberId||''), amount:+p.amount||0, date:p.date || today(), note:String(p.note||'') };
+  });
+  s.meals = (s.meals||[]).map(function(m){
+    var people = +m.people || 1, total = +m.total || 0;
+    return { id: m.id || uid(), date: m.date || today(), dish: m.dish || '一餐',
+      people: people, total: total,
+      members: (Array.isArray(m.members) && m.members.length ? m.members.map(String)
+        : s.members.slice(0, Math.max(1, people)).map(function(x){ return String(x.id); })),
+      perPerson: (m.perPerson !== undefined ? +m.perPerson : total/people),
+      items: (m.items||[]).map(function(i){ return { name:i.name, qty:+i.qty||0, unit:i.unit||'', cost:+i.cost||0 }; }) };
+  });
+  s.waste = s.waste || [];
+  s.standards = (Array.isArray(s.standards) && s.standards.length ? s.standards : DEFAULT_STANDARDS.map(function(x){
+    return { id:x.id, name:x.name, alias:x.alias, units:Object.assign({}, x.units), note:x.note };
+  })).map(function(x){
+    return { id: x.id || uid(), name: String(x.name||'').trim(), alias: x.alias || '',
+      units: Object.assign({}, x.units || {}), note: x.note || '' };
+  });
+  var stdSeen = {};
+  s.standards = s.standards.filter(function(x){
+    var k = norm(x.name);
+    if(stdSeen[k]) return false;
+    stdSeen[k] = 1; return true;
+  });
+  s.recipes = (s.recipes||[]).map(function(r){
+    return { id: r.id || uid(), name: String(r.name||'').trim(), people: +r.people || 2,
+      note: r.note || '',
+      items: (r.items||[]).map(function(i){ return { name:i.name, qty:+i.qty||0, unit:i.unit||'' }; }) };
+  });
+  s.applied = Array.isArray(s.applied) ? s.applied : [];
+  s.settings = Object.assign({ people:2 }, s.settings||{});
+  s.demo = !!s.demo;
+  return s;
+}
+
+function demo(){
+  function B(name,qty,unit,amount,date){
+    return { id:uid(), name:name, qty:qty, remaining:qty, unit:unit, unitPrice:amount/qty, amount:amount, date:date };
+  }
+  var batches = [
+    B('猪肉（前腿肉）',2,'盒',39.8,shiftDays(-6)),
+    B('青椒',8,'个',9.6,shiftDays(-6)),
+    B('鸡蛋',30,'个',26.7,shiftDays(-4)),
+    B('大米',5,'千克',48,shiftDays(-3)),
+    B('食用油',1,'桶',59.9,shiftDays(-9)),
+    B('土豆',6,'个',7.8,shiftDays(-2))
+  ];
+  function mk(dish,date,people,arr){
+    var items = arr.map(function(a){ return { name:a[0], qty:a[1], unit:a[2], cost:a[3] }; });
+    var total = items.reduce(function(s,i){ return s+i.cost; },0);
+    return { id:uid(), date:date, dish:dish, people:people,
+      total:Math.round(total*100)/100, perPerson:Math.round(total/people*100)/100, items:items };
+  }
+  var meals = [
+    mk('辣椒炒肉', shiftDays(-5), 2, [['猪肉（前腿肉）',1,'盒',19.9],['青椒',3,'个',3.6]]),
+    mk('蛋炒饭', shiftDays(-3), 1, [['鸡蛋',3,'个',2.67],['大米',0.3,'千克',2.88],['食用油',0.05,'桶',3.0]])
+  ];
+  meals.forEach(function(meal){
+    meal.items.forEach(function(it){
+      var need = it.qty;
+      batches.filter(function(b){ return norm(b.name) === norm(it.name); })
+        .sort(function(a,b){ return a.date.localeCompare(b.date); })
+        .forEach(function(b){
+          if(need > 1e-9 && b.remaining > 0){ var t = Math.min(need, b.remaining); b.remaining -= t; need -= t; }
+        });
+    });
+  });
+  return normalizeState({ batches:batches, meals:meals, waste:[], settings:{people:2}, demo:true });
+}
+
+/* 旧版本兼容：页面曾用过 foodledger.v1 / v2 / v3 三个存储键，
+   换键名会让用户以为「账被覆盖了」。这里把所有旧键里的记录合并成本轮这份。 */
+var LEGACY_KEYS = ['foodledger.v1','foodledger.v2','foodledger.v3'];
+function stateWeight(s){
+  return (s.batches||[]).length*2 + (s.meals||[]).length*2 + (s.payments||[]).length
+       + (s.waste||[]).length + (s.recipes||[]).length;
+}
+function mergeStateInto(base, other){
+  var changed = false;
+  function addList(key, mkSig){
+    var seen = {};
+    (base[key]||[]).forEach(function(x){ seen[mkSig(x)] = 1; });
+    (other[key]||[]).forEach(function(x){
+      var k = mkSig(x);
+      if(seen[k]) return;
+      seen[k] = 1; base[key].push(x); changed = true;
+    });
+  }
+  addList('batches', function(b){ return [b.name,b.qty,b.amount,b.date].join('|'); });
+  addList('meals',   function(m){ return [m.date,m.dish,m.total,m.people].join('|'); });
+  addList('payments',function(p){ return [p.memberId,p.amount,p.date].join('|'); });
+  addList('waste',   function(w){ return [w.date,w.name,w.qty].join('|'); });
+  addList('recipes', function(r){ return norm(r.name); });
+  var ap = base.applied || [];
+  (other.applied||[]).forEach(function(id){ if(ap.indexOf(id) < 0){ ap.push(id); changed = true; } });
+  base.applied = ap;
+  if(other.demo === false) base.demo = false;
+  if(other.settings && other.settings.people) base.settings.people = other.settings.people;
+  return changed;
+}
+
+function load(){
+  var found = [];
+  LEGACY_KEYS.forEach(function(k){
+    try{
+      var raw = localStorage.getItem(k);
+      if(!raw) return;
+      var s = JSON.parse(raw);
+      if(s && Array.isArray(s.batches)) found.push({ key:k, s: normalizeState(s) });
+    }catch(e){}
+  });
+  if(!found.length) return normalizeState({ batches:[], meals:[], waste:[], recipes:[], settings:{people:2}, demo:false });
+  found.sort(function(a,b){ return stateWeight(b.s) - stateWeight(a.s); });
+  var base = found[0].s, changed = false;
+  for(var i=1;i<found.length;i++){ if(mergeStateInto(base, found[i].s)) changed = true; }
+  if(changed || found[0].key !== KEY){
+    try{ localStorage.setItem(KEY, JSON.stringify(base)); }catch(e){}
+  }
+  return base;
+}
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} }
+
+var state = load();
+
+/* ================= 先买先扣 ================= */
+/* 「生抽」能自动对上「生抽（500ml 装）」这类带规格的名字 */
+function resolveName(name){
+  var k = norm(name);
+  var exact = null, contains = [];
+  state.batches.forEach(function(b){
+    if(norm(b.name) === k){ if(!exact) exact = b.name; return; }
+    if((norm(b.name).indexOf(k) >= 0 || k.indexOf(norm(b.name)) >= 0) && contains.indexOf(b.name) < 0) contains.push(b.name);
+  });
+  if(exact) return exact;
+  if(contains.length === 1) return contains[0];
+  return name;
+}
+function deduct(requests, mutate){
+  var pool = mutate ? state.batches : state.batches.map(function(b){ return Object.assign({}, b); });
+  return requests.map(function(r){
+    r = { name: resolveName(r.name), qty: r.qty, unit: r.unit };
+    var list = pool.filter(function(b){ return norm(b.name) === norm(r.name) && b.remaining > 1e-9; })
+      .sort(function(a,b){ return a.date.localeCompare(b.date) || a.id - b.id; });
+    var need = r.qty, cost = 0, parts = [];
+    var unit = r.unit || (list[0] ? list[0].unit : '');
+    list.forEach(function(b){
+      if(need <= 1e-9) return;
+      var take = Math.min(need, b.remaining), c = take * b.unitPrice;
+      parts.push({ date:b.date, take:take, unit:b.unit, cost:c, unitPrice:b.unitPrice });
+      b.remaining -= take; need -= take; cost += c;
+    });
+    return { name:r.name, unit:unit, qty:r.qty, short:Math.max(0,need), cost:cost, parts:parts };
+  });
+}
+
+function unitOf(name){
+  name = resolveName(name);
+  var b = state.batches.filter(function(b){ return norm(b.name) === norm(name); })
+    .sort(function(a,b){ return a.date.localeCompare(b.date); })[0];
+  return b ? b.unit : '';
+}
+function foodNames(){
+  var seen = {}, out = [];
+  state.batches.forEach(function(b){ if(!seen[norm(b.name)]){ seen[norm(b.name)] = 1; out.push(b.name); } });
+  return out;
+}
+function displayName(k){ var b = state.batches.filter(function(x){ return norm(x.name) === k; })[0]; return b ? b.name : k; }
+
+function addMeal(date, dish, people, reqs){
+  var res = deduct(reqs, true);
+  var total = Math.round(res.reduce(function(a,r){ return a + r.cost; },0) * 100) / 100;
+  people = Math.max(1, people || 1);
+  var meal = {
+    id: uid(), date: date || today(), dish: dish || '一餐', people: people,
+    members: state.members.slice(0, Math.max(1, people)).map(function(x){ return String(x.id); }),
+    total: total, perPerson: Math.round(total/people*100)/100,
+    items: res.map(function(r){ return { name:r.name, qty:r.qty, unit:r.unit, cost:Math.round(r.cost*100)/100 }; })
+  };
+  state.meals.push(meal);
+  state.settings.people = people;
+  state.demo = false;
+  save();
+  return { meal: meal, res: res, total: total, short: res.filter(function(r){ return r.short > 1e-9; }) };
+}
+
+/* ================= 整段文字 → 一餐 ================= */
+function parseMealText(txt){
+  var s = String(txt||'').trim();
+  var people = 0, date = '', dish = '', items = [];
+  var dp = s.match(/(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/);
+  if(dp){ date = dp[1] + '-' + pad(dp[2]) + '-' + pad(dp[3]); s = s.replace(dp[0], ' '); }
+  var pp = s.match(/(\d+)\s*人/);
+  if(pp){ people = parseInt(pp[1],10); s = s.replace(pp[0], ' '); }
+  s = s.replace(/[，,；;、：:]/g, '\n').replace(/\r/g,'');
+  s.split('\n').map(function(t){ return t.trim(); }).filter(Boolean).forEach(function(ln){
+    var m = ln.match(/^(.*?)\s*([0-9]+(?:\.[0-9]+)?)\s*([^\s0-9]{0,6})$/);
+    if(m && m[1].trim()){
+      items.push({ name: m[1].trim(), qty: parseFloat(m[2]), unit: (m[3]||'').trim() });
+    }else if(!dish){
+      dish = ln.replace(/^(菜品|今天|这餐|一餐)[\s:：]*/, '').trim();
+    }
+  });
+  return { dish:dish, people:people, date:date, items:items };
+}
+
+/* ================= 谁欠我多少（欠款台账） ================= */
+function memberName(id){
+  var m = state.members.filter(function(x){ return String(x.id) === String(id); })[0];
+  return m ? m.name : '某人';
+}
+function mealMembers(meal){
+  if(Array.isArray(meal.members) && meal.members.length) return meal.members;
+  return state.members.slice(0, Math.max(1, meal.people || 1)).map(function(m){ return m.id; });
+}
+/* 按餐次时间顺序累计「别人该给我多少」，再用收到的钱依次冲抵（先进先出） */
+function debtLedger(){
+  var map = {};
+  state.members.forEach(function(m){
+    if(!m.me) map[String(m.id)] = { id:String(m.id), name:m.name, owes:0, paid:0, rest:0, items:[] };
+  });
+  var meals = state.meals.slice().sort(function(a,b){ return a.date.localeCompare(b.date) || a.id - b.id; });
+  meals.forEach(function(meal){
+    var ids = mealMembers(meal);
+    var others = ids.filter(function(id){ return String(id) !== 'me'; }).map(String);
+    if(!others.length) return;
+    var share = (meal.total || 0) / Math.max(1, ids.length);
+    others.forEach(function(id){
+      if(!map[id]) map[id] = { id:id, name:memberName(id), owes:0, paid:0, rest:0, items:[] };
+      map[id].owes += share;
+      map[id].items.push({ mealId: meal.id, date: meal.date, dish: meal.dish, share: share, settled: 0 });
+    });
+  });
+  state.payments.slice().sort(function(a,b){ return a.date.localeCompare(b.date); }).forEach(function(pay){
+    var t = map[String(pay.memberId)]; if(!t) return;
+    t.paid += pay.amount;
+    var left = pay.amount;
+    t.items.forEach(function(it){
+      if(left <= 1e-9) return;
+      var can = Math.min(left, it.share - it.settled);
+      if(can > 0){ it.settled += can; left -= can; }
+    });
+  });
+  var order = state.members.filter(function(m){ return !m.me; }).map(function(m){ return String(m.id); });
+  Object.keys(map).forEach(function(k){ if(order.indexOf(k) < 0) order.push(k); });
+  order = order.filter(function(v, i){ return order.indexOf(v) === i; });
+  return order.map(function(k){ return map[k]; }).filter(Boolean).map(function(t){
+    t.owes = Math.round(t.owes*100)/100;
+    t.paid = Math.round(t.paid*100)/100;
+    t.rest = Math.max(0, Math.round((t.owes - t.paid)*100)/100);
+    return t;
+  });
+}
+/* 每一餐的结清状态：欠多少、还剩多少没结 */
+function settleMap(){
+  var out = {};
+  debtLedger().forEach(function(t){
+    t.items.forEach(function(it){
+      var o = out[it.mealId];
+      if(!o) o = out[it.mealId] = { owes:0, settled:0, names:[] };
+      o.owes += it.share;
+      o.settled += it.settled;
+      if(it.share - it.settled > 0.005 && o.names.indexOf(t.name) < 0) o.names.push(t.name);
+    });
+  });
+  var res = {};
+  Object.keys(out).forEach(function(k){
+    var o = out[k];
+    res[k] = { owes: Math.round(o.owes*100)/100,
+      rest: Math.max(0, Math.round((o.owes - o.settled)*100)/100),
+      settled: (o.owes - o.settled) < 0.01, who: o.names.join('、') };
+  });
+  return res;
+}
+function totalRest(){ return Math.round(debtLedger().reduce(function(a,t){ return a + t.rest; },0)*100)/100; }
+
+/* ================= 菜谱 & 单位换算 ================= */
+/* 找这个食材的标准（先精确同名/别名，再唯一包含匹配） */
+function stdOf(name){
+  var k = norm(name);
+  var best = null, loose = null;
+  state.standards.forEach(function(s){
+    var keys = [s.name].concat(String(s.alias||'').split(/[\/、,，]/)).map(norm).filter(Boolean);
+    if(!best && keys.indexOf(k) >= 0) best = s;
+    if(!best && !loose && keys.some(function(x){ return x.length > 1 && (k.indexOf(x) >= 0 || x.indexOf(k) >= 0); })) loose = s;
+  });
+  return best || loose;
+}
+/* 1 个 / 1 颗 这种数法，单件大约多少克 */
+function gramsFor(name, unit){
+  var s = stdOf(name);
+  if(!s || !s.units) return null;
+  var v = s.units[unit];
+  return (+v > 0) ? +v : null;
+}
+/* 克系单位的克数 */
+function gramsIn(unit, qty){
+  if(unit === '克' || unit === 'g') return qty;
+  if(unit === '千克' || unit === '公斤' || unit === 'kg') return qty * 1000;
+  if(unit === '斤') return qty * 500;
+  return null;
+}
+/* 把「配方里的 3 个」换成「库存的克」这种口径 */
+function toStock(name, qty, unit){
+  /* 这个食材还没入过库，就按配方原本的单位记，等入库了再换算 */
+  var known = state.batches.some(function(b){ return norm(b.name) === norm(resolveName(name)); });
+  if(!known) return { qty: qty, unit: String(unit || '').trim() || '份', note:'' };
+  var su = unitOf(name) || '克';
+  var u = String(unit || '').trim() || su;
+  if(u === su) return { qty: qty, unit: su, note:'' };
+  var g = gramsIn(u, qty);
+  var per = gramsFor(name, u);
+  if(g != null && (su === '克' || su === 'g')) return { qty: Math.round(g*10)/10, unit:'克', note:'' };
+  if(g != null && su === '斤') return { qty: Math.round(g/5)/100, unit:'斤', note:'' };
+  if(g != null && (su === '千克' || su === '公斤')) return { qty: Math.round(g)/1000, unit:su, note:'' };
+  if(per != null && (su === '克' || su === 'g'))
+    return { qty: Math.round(qty*per*10)/10, unit:'克', note: num(qty) + u + '≈' + Math.round(qty*per) + 'g' };
+  if(per != null && su === '斤')
+    return { qty: Math.round(qty*per/5)/100, unit:'斤', note: num(qty) + u + '≈' + Math.round(qty*per) + 'g' };
+  if(per != null && (su === '千克' || su === '公斤'))
+    return { qty: Math.round(qty*per)/1000, unit:su, note: num(qty) + u + '≈' + Math.round(qty*per) + 'g' };
+  if(g != null){
+    var per2 = gramsFor(name, su);
+    if(per2) return { qty: Math.round(g/per2*100)/100, unit:su, note: Math.round(g) + 'g≈' + (Math.round(g/per2*100)/100) + su };
+  }
+  return { qty: qty, unit: su, note:'' };
+}
+function recipeReqs(r, factor){
+  factor = factor || 1;
+  return (r.items||[]).map(function(it){
+    var c = toStock(it.name, (+it.qty||0) * factor, it.unit);
+    return { name: it.name, qty: c.qty, unit: c.unit, note: c.note, raw: it };
+  });
+}
+function recipeCost(r, factor){
+  var res = deduct(recipeReqs(r, factor), false);
+  return { total: res.reduce(function(a,x){ return a + x.cost; },0), res: res,
+    missing: res.filter(function(x){ return x.short > 1e-9; }) };
+}
+function cookRecipeById(rid, factor, people, date){
+  var r = state.recipes.filter(function(x){ return String(x.id) === String(rid); })[0];
+  if(!r) return null;
+  var reqs = recipeReqs(r, factor).map(function(x){ return { name:x.name, qty:x.qty, unit:x.unit }; });
+  var out = addMeal(date || today(), r.name + (factor > 1 ? ' ×' + factor : ''), people || r.people || state.settings.people || 1, reqs);
+  out.recipe = r;
+  return out;
+}
+
+/* ================= 渲染 ================= */
+var tab = 'overview';
+var $app = document.getElementById('app');
+var $mask = document.getElementById('mask');
+var $modal = document.getElementById('modal');
+
+function render(){
+  try{
+    Array.prototype.forEach.call(document.querySelectorAll('#tabs button'), function(b){
+      b.classList.toggle('on', b.dataset.tab === tab);
+    });
+    var banner = state.demo
+      ? '<div class="banner"><span>现在显示的是<strong>示例数据</strong>，方便先看效果。</span><button class="sm" data-act="fresh">清空，开始记我的账</button></div>'
+      : '';
+    var body = '';
+    if(tab === 'overview')  body = viewOverview();
+    if(tab === 'inventory') body = viewInventory();
+    if(tab === 'meal')      body = viewMeal();
+    if(tab === 'recipes')   body = viewRecipes();
+    if(tab === 'records')   body = viewRecords();
+    $app.innerHTML = banner + body;
+    if(tab === 'meal') bindMeal();
+  }catch(e){
+    $app.innerHTML = '<div class="panel"><h2>页面出错</h2><div class="tips">' + esc(e.message) + '</div></div>';
+  }
+}
+
+/* ---------- 总览 ---------- */
+function viewOverview(){
+  var stockValue = state.batches.reduce(function(a,b){ return a + b.remaining * b.unitPrice; }, 0);
+  var kindMap = {};
+  state.batches.forEach(function(b){ if(b.remaining > 1e-9) kindMap[norm(b.name)] = 1; });
+  var kinds = Object.keys(kindMap).length;
+
+  var mk = thisMonth();
+  var ms = state.meals.filter(function(m){ return monthKey(m.date) === mk; });
+  var monthTotal = ms.reduce(function(a,m){ return a + m.total; },0);
+  var myShare = ms.reduce(function(a,m){ return a + m.perPerson; },0);
+
+  var cons = {}, order = [];
+  ms.forEach(function(m){ m.items.forEach(function(i){
+    var k = norm(i.name) || i.name;
+    if(cons[k] === undefined){ cons[k] = 0; order.push(k); }
+    cons[k] += i.cost;
+  }); });
+  var top = order.map(function(k){ return [k, cons[k]]; }).sort(function(a,b){ return b[1] - a[1]; }).slice(0,5);
+  var max = top.length ? top[0][1] : 1;
+
+  var g = {}, lows = [];
+  state.batches.forEach(function(b){
+    var k = norm(b.name) + '|' + b.unit;
+    if(!g[k]) g[k] = { name:b.name, unit:b.unit, qty:0, rem:0 };
+    g[k].qty += b.qty; g[k].rem += b.remaining;
+  });
+  Object.keys(g).forEach(function(k){ var o = g[k]; if(o.qty > 0 && o.rem/o.qty <= .25) lows.push(o); });
+
+  var emptyAll = state.batches.length === 0 && state.meals.length === 0;
+
+  var html = '<div class="grid stats">'
+    + '<div class="stat g"><div class="k">冰箱里还值多少钱</div><div class="v">' + money(stockValue) + '</div><div class="s">按批次单价折算剩余</div></div>'
+    + '<div class="stat"><div class="k">在库食材</div><div class="v">' + kinds + ' <span style="font-size:13px;color:#8B8274">种</span></div><div class="s">共 ' + state.batches.filter(function(b){ return b.remaining > 1e-9; }).length + ' 个批次</div></div>'
+    + '<div class="stat c"><div class="k">本月餐费成本</div><div class="v">' + money(monthTotal) + '</div><div class="s">' + ms.length + ' 餐 · 平均 ' + (ms.length ? money(monthTotal/ms.length) : '¥0.00') + ' / 餐</div></div>'
+    + '<div class="stat"><div class="k">待收（别人还欠我）</div><div class="v" style="color:' + (totalRest() > 0 ? 'var(--clay)' : 'var(--ink)') + '">' + money(totalRest()) + '</div>'
+    + '<div class="s">本月我该付 ' + money(myShare) + '</div></div>'
+    + '</div>';
+
+  html += '<div class="two" style="margin-top:14px">';
+  html += '<div class="panel" style="margin-top:0"><h2>本月钱花在哪 <span class="tagline">按食材消耗成本</span></h2>';
+  html += top.length
+    ? '<div class="bars">' + top.map(function(t){
+        return '<div class="bar-row"><div class="nm" title="' + esc(displayName(t[0])) + '">' + esc(displayName(t[0])) + '</div>'
+          + '<div class="bar-track"><div class="bar-fill" style="width:' + Math.max(6, t[1]/max*100) + '%"></div></div>'
+          + '<div class="amt">' + money(t[1]) + '</div></div>';
+      }).join('') + '</div>'
+    : '<div class="empty"><div class="big">🥬</div>还没有餐次记录</div>';
+  html += '</div>';
+
+  html += '<div class="panel" style="margin-top:0"><h2>快见底了 <span class="tagline">剩余不足 1/4</span></h2>';
+  html += lows.length
+    ? '<div class="lowlist">' + lows.map(function(o){
+        return '<div class="low"><span><b>' + esc(o.name) + '</b> 只剩 ' + num(o.rem) + esc(o.unit) + '</span><span class="badge">该补了</span></div>';
+      }).join('') + '</div>'
+    : '<div class="empty"><div class="big">🧺</div>没有快用完的食材</div>';
+  html += '<div class="tips">买完东西把小票发我，我读完给你数据，贴进「导入录入」就自动入库。</div>';
+  html += '</div></div>';
+
+  if(emptyAll){
+    html += '<div class="panel" style="text-align:center"><h2 style="justify-content:center">从这两步开始</h2>'
+      + '<div class="tips" style="margin-top:0">① 先记一笔采购（或把小票发我）　② 做完一餐记一笔，库存和花费就自动算出来</div>'
+      + '<div style="display:flex;gap:8px;justify-content:center;margin-top:14px;flex-wrap:wrap">'
+      + '<button class="primary" data-act="go" data-tab="inventory">去记采购</button>'
+      + '<button data-act="go" data-tab="meal">去记一餐</button></div></div>';
+  }
+  return html;
+}
+
+/* ---------- 食材库 ---------- */
+function viewInventory(){
+  var groups = {}, keys = [];
+  state.batches.forEach(function(b){
+    var k = norm(b.name) + '|' + b.unit;
+    if(!groups[k]){ groups[k] = { name:b.name, unit:b.unit, items:[] }; keys.push(k); }
+    groups[k].items.push(b);
+  });
+  keys.forEach(function(k){ groups[k].items.sort(function(a,b){ return a.date.localeCompare(b.date) || a.id - b.id; }); });
+  var list = keys.map(function(k){ return groups[k]; }).sort(function(a,b){ return a.name.localeCompare(b.name,'zh'); });
+  var names = foodNames();
+  var units = ['盒','个','袋','瓶','桶','包','千克','克','把','斤','块'];
+
+  var html = '<div class="panel"><h2>记一笔采购入库 <span class="tagline">只填实付金额就行，单价自动算</span></h2>'
+    + '<div class="form">'
+    + '<div class="fld span2"><label>食材名</label><input id="b-name" list="foodlist" placeholder="猪肉 / 青椒 / 大米"></div>'
+    + '<div class="fld"><label>数量</label><input id="b-qty" type="number" step="any" min="0" placeholder="2"></div>'
+    + '<div class="fld"><label>单位</label><input id="b-unit" list="unitlist" placeholder="盒"></div>'
+    + '<div class="fld"><label>实付小计（元）</label><input id="b-amount" type="number" step="any" min="0" placeholder="39.8"></div>'
+    + '<div class="fld"><label>入库日期</label><input id="b-date" type="date" value="' + today() + '"></div>'
+    + '<div class="fld span2" style="align-self:end"><button class="primary" data-act="addBatch">+ 加入食材库</button></div>'
+    + '</div>'
+    + '<datalist id="foodlist">' + names.map(function(n){ return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>'
+    + '<datalist id="unitlist">' + units.map(function(u){ return '<option value="' + u + '">'; }).join('') + '</datalist>'
+    + '<div class="tips">一次买一堆：把整张小票发我，我回你一段数据，点右上角「导入录入」贴进去，全部入到食材库。</div>'
+    + '</div>';
+
+  html += '<div class="panel"><h2>库存明细 <span class="tagline">同一食材按入库先后排，最上面那批先被扣</span></h2>';
+  html += list.length
+    ? list.map(function(gp){
+        var totalRem = gp.items.reduce(function(a,b){ return a + b.remaining; },0);
+        var totalVal = gp.items.reduce(function(a,b){ return a + b.remaining * b.unitPrice; },0);
+        return '<div class="group"><div class="group-h">'
+          + '<div class="n">' + esc(gp.name) + ' <span class="q">剩 ' + num(totalRem) + ' ' + esc(gp.unit) + '</span></div>'
+          + '<div class="vt">库存价值 ' + money(totalVal) + '</div></div>'
+          + gp.items.map(function(b,i){
+              var pct = b.qty > 0 ? Math.max(0, Math.min(1, b.remaining / b.qty)) : 0;
+              return '<div class="batch">'
+                + '<div class="d">' + b.date.slice(5) + '</div>'
+                + '<div class="mid"><div class="qty">' + num(b.remaining) + ' <small>/ ' + num(b.qty) + ' ' + esc(b.unit) + '</small>'
+                + (i === 0 && b.remaining > 1e-9 ? '<span class="chip first">先出</span>' : '')
+                + (pct > 0 && pct <= .25 ? '<span class="chip lowc">快没了</span>' : '')
+                + (b.remaining <= 1e-9 ? '<span class="chip">已用完</span>' : '')
+                + '</div>'
+                + '<div class="mrow"><div class="track"><div class="fll ' + (pct <= .25 ? 'low' : '') + '" style="width:' + (pct*100) + '%"></div></div>'
+                + '<span class="pr">' + price(b.unitPrice) + ' / ' + esc(b.unit) + '</span>'
+                + '<span class="am">' + money(b.amount) + '</span></div>'
+                + '</div>'
+                + '<div class="ops">'
+                + '<button class="sm" data-act="editBatch" data-id="' + b.id + '">改</button>'
+                + '<button class="sm danger" data-act="waste" data-id="' + b.id + '">报废</button>'
+                + '<button class="sm danger" data-act="delBatch" data-id="' + b.id + '">删</button>'
+                + '</div>'
+                + '</div>';
+            }).join('')
+          + '</div>';
+      }).join('')
+    : '<div class="empty"><div class="big">🧾</div>食材库还空着，先在上面记一笔采购</div>';
+  html += '</div>';
+  return html;
+}
+
+/* ---------- 记一餐 ---------- */
+function viewMeal(){
+  var names = foodNames();
+  var quick = state.recipes.map(function(r){
+    return '<button class="sm" data-act="cookRecipe" data-id="' + r.id + '">' + esc(r.name) + '</button>';
+  }).join('');
+  return '<div class="panel"><h2>这一餐吃了什么 <span class="tagline">写清用了多少，按先买先扣算成本</span></h2>'
+    + (quick ? '<div class="rquick">' + quick + '</div><div class="tips" style="margin:0 0 14px">点菜名直接按配方记一餐；要改量就在下面手填。</div>' : '')
+    + '<div class="paste">'
+    + '<div class="ph"><b>整段粘贴最快</b><span>第一行菜名，下面一行一样食材</span></div>'
+    + '<textarea id="paste-txt" placeholder="辣椒炒肉 2人&#10;猪肉（前腿肉） 1盒&#10;青椒 3个&#10;也能写成一行：辣椒炒肉 2人，猪肉1盒，青椒3个"></textarea>'
+    + '<div class="act"><button class="primary sm" data-act="parsePaste">解析并填到下面</button>'
+    + '<button class="ghost sm" data-act="clearPaste">清空</button></div>'
+    + '</div>'
+    + '<div class="form">'
+    + '<div class="fld span2"><label>菜品</label><input id="m-dish" placeholder="辣椒炒肉"></div>'
+    + '<div class="fld"><label>日期</label><input id="m-date" type="date" value="' + today() + '"></div>'
+    + '<div class="fld"><label>几个人吃</label><input id="m-people" type="number" step="1" min="1" value="' + (state.settings.people || 2) + '"></div>'
+    + '<div class="fld span2" style="align-self:end"><button class="primary" data-act="preview">算一下这餐花多少</button></div>'
+    + '</div>'
+    + '<div class="rows" id="rows">' + rowHTML('','','') + '</div>'
+    + '<div><button class="sm" data-act="addRow">+ 再加一样食材</button></div>'
+    + '<datalist id="foodlist">' + names.map(function(n){ return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>'
+    + '<div class="tips">同名食材有多批时，自动从最早那批扣，扣完接着扣下一批。库存不够会提示，但照样按现有库存记账。</div>'
+    + '</div>'
+    + '<div id="previewBox"></div>';
+}
+function rowHTML(name, qty, unit){
+  return '<div class="rowline" data-row>'
+    + '<input class="r-name" list="foodlist" placeholder="食材名" value="' + esc(name) + '">'
+    + '<input class="r-qty" type="number" step="any" min="0" placeholder="用量" value="' + esc(qty) + '">'
+    + '<input class="r-unit" placeholder="单位" value="' + esc(unit) + '">'
+    + '<button class="x" data-act="delRow" title="删掉这行">×</button>'
+    + '</div>';
+}
+function readRows(){
+  return Array.prototype.map.call(document.querySelectorAll('#rows [data-row]'), function(r){
+    return { name: r.querySelector('.r-name').value.trim(),
+      qty: parseFloat(r.querySelector('.r-qty').value) || 0,
+      unit: r.querySelector('.r-unit').value.trim() };
+  }).filter(function(r){ return r.name && r.qty > 0; });
+}
+function bindMeal(){
+  Array.prototype.forEach.call(document.querySelectorAll('#rows .r-name'), function(inp){
+    inp.addEventListener('change', function(){
+      var u = unitOf(inp.value.trim());
+      if(u){
+        var ui = inp.closest('[data-row]').querySelector('.r-unit');
+        if(!ui.value) ui.value = u;
+      }
+    });
+  });
+}
+
+function doParsePaste(){
+  var txt = document.getElementById('paste-txt').value;
+  if(!txt.trim()){ toast('先把文字贴进来'); return; }
+  var r = parseMealText(txt);
+  if(!r.items.length){ toast('没认出食材和用量，检查是不是每行「名字 数量 单位」'); return; }
+  if(r.dish) document.getElementById('m-dish').value = r.dish;
+  if(r.date) document.getElementById('m-date').value = r.date;
+  if(r.people) document.getElementById('m-people').value = r.people;
+  document.getElementById('rows').innerHTML = r.items.map(function(it){
+    var u = it.unit || unitOf(it.name) || '';
+    return rowHTML(it.name, it.qty, u);
+  }).join('');
+  bindMeal();
+  document.getElementById('previewBox').innerHTML = '';
+  toast('认出 ' + r.items.length + ' 样食材' + (r.people ? '，' + r.people + ' 人' : '') + '，点「算一下」');
+  document.getElementById('m-dish').scrollIntoView({behavior:'smooth', block:'center'});
+}
+
+function doPreview(){
+  var reqs = readRows();
+  if(!reqs.length){ toast('先把食材和用量填上，或用上面整段粘贴'); return; }
+  var res = deduct(reqs, false);
+  var total = res.reduce(function(a,r){ return a + r.cost; },0);
+  var people = Math.max(1, parseInt(document.getElementById('m-people').value,10) || 1);
+  var per = total / people;
+  var shorts = res.filter(function(r){ return r.short > 1e-9; });
+
+  document.getElementById('previewBox').innerHTML = '<div class="panel preview" style="margin-top:14px">'
+    + '<h3>这餐的成本明细</h3>'
+    + res.map(function(r){
+        return '<div class="pline"><div class="ph"><b>' + esc(r.name) + '</b><span>' + num(r.qty) + ' ' + esc(r.unit) + ' · ' + money(r.cost) + '</span></div>'
+          + '<div class="sub">' + (r.parts.length
+              ? r.parts.map(function(p){ return '从 ' + p.date.slice(5) + ' 批次扣 ' + num(p.take) + esc(p.unit) + '（' + price(p.unitPrice) + '/' + esc(p.unit) + '）'; }).join('；')
+              : '库存里没有这个食材，成本按 0 记') + '</div></div>';
+      }).join('')
+    + '<div class="sumrow"><span class="lbl">这餐总额（成本）</span><span class="big">' + money(total) + '</span></div>'
+    + '<div class="split"><div class="sp">人数 <b>' + people + '</b></div>'
+    + '<div class="sp">人均 <b>' + money(per) + '</b></div>'
+    + '<div class="sp" style="border-color:#E9DFCB">我该付 <b style="color:#C05F2C">' + money(per) + '</b></div></div>'
+    + (shorts.length ? '<div class="warn">⚠️ ' + shorts.map(function(s){ return esc(s.name) + ' 库存不够，差 ' + num(s.short) + esc(s.unit); }).join('；') + '。这笔按现有库存记账，之后可以补入库。</div>' : '')
+    + '<div class="tips" style="margin-top:12px">总额是真实成本，人均只做分摊显示，不会改动总额。</div>'
+    + '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="primary" data-act="commit">确认入账</button>'
+    + '<button class="ghost" data-act="cancelPreview">再改改</button></div>'
+    + '</div>';
+  document.getElementById('previewBox').scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+
+function doCommit(){
+  var reqs = readRows();
+  if(!reqs.length) return;
+  var dish = document.getElementById('m-dish').value.trim();
+  var date = document.getElementById('m-date').value || today();
+  var people = Math.max(1, parseInt(document.getElementById('m-people').value,10) || 1);
+  var r = addMeal(date, dish, people, reqs);
+  document.getElementById('m-dish').value = '';
+  document.getElementById('rows').innerHTML = rowHTML('','','');
+  document.getElementById('paste-txt').value = '';
+  bindMeal();
+  document.getElementById('previewBox').innerHTML = '<div class="panel" style="margin-top:14px;border-color:#D9E6DD;background:#F5FAF6">'
+    + '<h2 style="color:#2F6B4F;margin-bottom:8px">✅ 已入账：' + esc(r.meal.dish) + ' · ' + money(r.total) + ' · ' + r.meal.people + ' 人 · 人均 ' + money(r.meal.perPerson) + '</h2>'
+    + '<div class="tips" style="margin-top:0">库存已按先买先扣更新。</div>'
+    + '<div style="margin-top:10px"><button class="sm" data-act="go" data-tab="records">看餐次记录</button></div></div>';
+}
+
+/* ---------- 餐次记录 ---------- */
+/* ---------- 菜谱 ---------- */
+function viewRecipes(){
+  var html = '<div class="panel"><h2>菜谱 <span class="tagline">常吃的搭配，点一下就按配方扣库存</span></h2>';
+  html += '<div style="margin-bottom:12px"><button class="primary sm" data-act="openRecipe">+ 新建菜谱</button></div>';
+  if(!state.recipes.length){
+    html += '<div class="empty"><div class="big">📖</div>还没有菜谱。你在对话里报一道菜，我就把配方存进来</div>';
+  }else{
+    html += '<div class="rgrid">' + state.recipes.map(function(r){
+      var est = recipeCost(r, 1);
+      var parts = recipeReqs(r, 1).map(function(x){
+        return '<span class="rit">' + esc(x.name) + ' ' + num(x.raw.qty) + esc(x.raw.unit || '')
+          + (x.note ? '<i>' + esc(x.note) + '</i>' : '') + '</span>';
+      }).join('');
+      var miss = est.missing.map(function(m){ return esc(m.name); });
+      return '<div class="rcard">'
+        + '<div class="rhead"><b>' + esc(r.name) + '</b><span class="who">1 份 · ' + (r.people || 1) + ' 人</span></div>'
+        + '<div class="ritems">' + (parts || '<span class="rit">还没写用料</span>') + '</div>'
+        + '<div class="rfoot"><span class="rcost">约 ' + money(est.total)
+        + (miss.length ? '<em>缺 ' + miss.join('、') + '</em>' : '') + '</span>'
+        + '<span class="rops"><button class="primary sm" data-act="cookRecipe" data-id="' + r.id + '">记这一餐</button>'
+        + '<button class="sm" data-act="openRecipe" data-id="' + r.id + '">改</button>'
+        + '<button class="sm danger" data-act="recipeDel" data-id="' + r.id + '">删</button></span></div>'
+        + '</div>';
+    }).join('') + '</div>';
+  }
+  html += '<div class="tips">你在对话里说「吃了辣椒炒肉」就够了；说了新菜名我会先问你一次用量，然后自动存成菜谱。餐次记录里每一餐也有「存菜谱」按钮。</div></div>';
+
+  var stds = state.standards.slice().sort(function(a,b){ return a.name.localeCompare(b.name,'zh'); });
+  html += '<div class="panel"><h2>食材标准 <span class="tagline">把「3 个辣椒」这种数法换算成克</span></h2>';
+  html += stds.length
+    ? '<div class="stdlist">' + stds.map(function(s){
+        var conv = Object.keys(s.units || {}).map(function(u){ return '1' + esc(u) + '≈' + num(s.units[u]) + 'g'; }).join('　');
+        return '<div class="stdrow">'
+          + '<div class="snm"><b>' + esc(s.name) + '</b>' + (s.alias ? '<i>' + esc(s.alias) + '</i>' : '') + '</div>'
+          + '<div class="scv">' + (conv || '—') + '</div>'
+          + '<div class="snt">' + esc(s.note || '') + '</div>'
+          + '<div class="ops"><button class="sm" data-act="openStd" data-id="' + s.id + '">改</button></div>'
+          + '</div>';
+      }).join('') + '</div>'
+    : '<div class="empty"><div class="big">⚖️</div>还没有标准</div>';
+  html += '<div class="tips">表里没有的食材（比如第一次出现的螺丝椒），在对话里说一声，我查一下市面平均重量再补进来。</div>';
+  html += '<div style="margin-top:12px"><button class="sm" data-act="openStd">+ 加一条标准</button></div>';
+  html += '</div>';
+  return html;
+}
+
+function rcRow(name, qty, unit){
+  return '<div class="rowline" data-row>'
+    + '<input class="r-name" list="foodlist2" placeholder="食材名" value="' + esc(name) + '">'
+    + '<input class="r-qty" type="number" step="any" min="0" placeholder="1" value="' + esc(qty) + '">'
+    + '<input class="r-unit" placeholder="盒/个/克" value="' + esc(unit) + '">'
+    + '<button class="x" data-act="rcRowDel" title="删掉这行">×</button>'
+    + '</div>';
+}
+function openPay(memberId){
+  var led = debtLedger();
+  if(!led.length){ toast('还没有其他成员，先点「成员」加一位'); return; }
+  var t = led.filter(function(x){ return String(x.id) === String(memberId); })[0] || led[0];
+  $modal.innerHTML = '<h3>记一笔收款</h3>'
+    + '<p class="hint">他给你钱时记一笔。金额会按餐次先后自动冲抵最早的几餐，冲完的餐移到「已结清」。</p>'
+    + '<div class="fld"><label>谁给的</label><select id="pay-who">'
+    + led.map(function(x){ return '<option value="' + x.id + '"' + (x.id === t.id ? ' selected' : '') + '>' + esc(x.name) + '（待收 ' + money(x.rest) + '）</option>'; }).join('')
+    + '</select></div>'
+    + '<div class="fld" style="margin-top:8px"><label>给了多少钱（元）</label><input id="pay-amt" type="number" step="0.01" min="0" value="' + (t.rest > 0 ? t.rest : '') + '"></div>'
+    + '<div class="fld" style="margin-top:8px"><label>日期</label><input id="pay-date" type="date" value="' + today() + '"></div>'
+    + '<div class="fld" style="margin-top:8px"><label>备注（可选）</label><input id="pay-note" placeholder="微信转了"></div>'
+    + '<div class="foot"><button class="ghost" data-act="closeModal">取消</button>'
+    + '<button class="primary" data-act="payOk">记上</button></div>';
+  $mask.classList.remove('hidden');
+}
+
+function memberRowHTML(m){
+  return '<div class="rowline" data-mrow data-id="' + m.id + '" style="grid-template-columns:1fr 64px 34px">'
+    + '<input class="m-name" value="' + esc(m.name) + '"' + (m.me ? ' placeholder="我"' : '') + '>'
+    + '<span class="who" style="text-align:center">' + (m.me ? '我付钱' : '对方') + '</span>'
+    + (m.me ? '<span></span>' : '<button class="x" data-act="memberDel" title="删掉这位">×</button>')
+    + '</div>';
+}
+function openMembers(){
+  var led = debtLedger();
+  $modal.innerHTML = '<h3>成员</h3>'
+    + '<p class="hint">「我」是付钱的那一方，不用删。可以给室友改名，也能加人；加人后记一餐时人数写 3 就会自动算三个人。</p>'
+    + '<div class="rows" id="m-rows">' + state.members.map(memberRowHTML).join('') + '</div>'
+    + '<div><button class="sm" data-act="memberAdd">+ 加一位</button></div>'
+    + '<div class="tips">' + (led.length ? led.map(function(t){ return esc(t.name) + ' 待收 ' + money(t.rest); }).join('　') : '还没有对方') + '</div>'
+    + '<div class="foot"><button class="ghost" data-act="closeModal">取消</button>'
+    + '<button class="primary" data-act="memberOk">保存</button></div>';
+  $mask.classList.remove('hidden');
+}
+
+function openBatchEdit(id){
+  var b = state.batches.filter(function(x){ return String(x.id) === String(id); })[0];
+  if(!b){ toast('这批找不到了'); return; }
+  $modal.innerHTML = '<h3>改这一批</h3>'
+    + '<p class="hint">改的是这一批自己的数量、金额和日期；「剩余」越小，说明这餐已经吃掉一部分。</p>'
+    + '<div class="fld"><label>食材名</label><input id="eb-name" value="' + esc(b.name) + '"></div>'
+    + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">'
+    + '<div class="fld"><label>买入总量</label><input id="eb-qty" type="number" step="any" min="0" value="' + num(b.qty) + '"></div>'
+    + '<div class="fld"><label>剩余</label><input id="eb-rem" type="number" step="any" min="0" value="' + num(b.remaining) + '"></div>'
+    + '</div>'
+    + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">'
+    + '<div class="fld"><label>单位</label><input id="eb-unit" value="' + esc(b.unit) + '"></div>'
+    + '<div class="fld"><label>实付小计（元）</label><input id="eb-amount" type="number" step="any" min="0" value="' + num(b.amount) + '"></div>'
+    + '</div>'
+    + '<div class="fld" style="margin-top:8px"><label>入库日期</label><input id="eb-date" type="date" value="' + b.date + '"></div>'
+    + '<div class="foot"><button class="ghost" data-act="closeModal">取消</button>'
+    + '<button class="primary" data-act="batchOk" data-id="' + b.id + '">保存</button></div>';
+  $mask.classList.remove('hidden');
+}
+
+function openRecipe(id){
+  var r = id ? state.recipes.filter(function(x){ return String(x.id) === String(id); })[0] : null;
+  var items = r && r.items.length ? r.items : [{ name:'', qty:'', unit:'' }];
+  $modal.innerHTML = '<h3>' + (r ? '改菜谱：' + esc(r.name) : '新建菜谱') + '</h3>'
+    + '<p class="hint">写「1 份」的量。食材名尽量跟食材库里一致；单位写 盒 / 个 / 颗 / 克 都行，会自动按标准换算。</p>'
+    + '<div class="form" style="grid-template-columns:1.8fr 1fr">'
+    + '<div class="fld"><label>菜名</label><input id="rc-name" value="' + esc(r ? r.name : '') + '" placeholder="辣椒炒肉"></div>'
+    + '<div class="fld"><label>几个人吃</label><input id="rc-people" type="number" min="1" step="1" value="' + (r ? (r.people || 1) : (state.settings.people || 2)) + '"></div>'
+    + '</div>'
+    + '<div class="rows" id="rc-rows">' + items.map(function(it){ return rcRow(it.name, it.qty, it.unit); }).join('') + '</div>'
+    + '<div><button class="sm" data-act="rcRowAdd">+ 加一样食材</button></div>'
+    + '<datalist id="foodlist2">' + foodNames().map(function(n){ return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>'
+    + '<div class="foot"><button class="ghost" data-act="closeModal">取消</button>'
+    + '<button class="primary" data-act="recipeOk" data-id="' + (r ? r.id : '') + '">保存</button></div>';
+  $mask.classList.remove('hidden');
+}
+function openStd(id){
+  var s = id ? state.standards.filter(function(x){ return String(x.id) === String(id); })[0] : null;
+  var txt = s ? Object.keys(s.units || {}).map(function(u){ return u + '=' + s.units[u]; }).join(', ') : '';
+  $modal.innerHTML = '<h3>' + (s ? '改标准：' + esc(s.name) : '加一条食材标准') + '</h3>'
+    + '<p class="hint">换算写成「单位=克」，多个用逗号隔开，比如 <code>个=80</code> 或 <code>瓣=4, 颗=45</code>。</p>'
+    + '<div class="fld"><label>食材名</label><input id="st-name" value="' + esc(s ? s.name : '') + '" placeholder="螺丝椒"></div>'
+    + '<div class="fld" style="margin-top:8px"><label>别名（用 / 隔开）</label><input id="st-alias" value="' + esc(s ? s.alias : '') + '" placeholder="尖椒/青椒"></div>'
+    + '<div class="fld" style="margin-top:8px"><label>换算</label><input id="st-units" value="' + esc(txt) + '" placeholder="个=80"></div>'
+    + '<div class="fld" style="margin-top:8px"><label>说明 / 来源</label><input id="st-note" value="' + esc(s ? s.note : '') + '" placeholder="市面常见单果约 80g"></div>'
+    + '<div class="foot"><button class="ghost" data-act="closeModal">取消</button>'
+    + '<button class="primary" data-act="stdOk" data-id="' + (s ? s.id : '') + '">保存</button></div>';
+  $mask.classList.remove('hidden');
+}
+
+function mealRow(m, st){
+  var chip = '';
+  if(st){
+    chip = st.settled
+      ? '<span class="chip paidc">已结清</span>'
+      : '<span class="chip owe">欠 ' + money(st.rest) + (st.who ? ' · ' + esc(st.who) : '') + '</span>';
+  }
+  return '<tr>'
+    + '<td data-l="日期" class="n" style="text-align:left;color:#8B8274">' + m.date.slice(5) + '</td>'
+    + '<td data-l="菜品"><div class="cellwrap"><div class="dish">' + esc(m.dish) + '</div><div class="det">'
+    + m.items.map(function(i){ return esc(i.name) + ' ' + num(i.qty) + esc(i.unit); }).join(' · ') + '</div></div></td>'
+    + '<td data-l="人数" class="n"><span class="who">' + m.people + ' 人</span></td>'
+    + '<td data-l="总额" class="n money">' + money(m.total) + '</td>'
+    + '<td data-l="人均" class="n per">' + money(m.perPerson) + chip + '</td>'
+    + '<td class="n"><button class="sm" data-act="editPeople" data-id="' + m.id + '">人数</button> '
+    + '<button class="sm" data-act="saveAsRecipe" data-id="' + m.id + '">存菜谱</button> '
+    + '<button class="sm danger" data-act="delMeal" data-id="' + m.id + '">删</button></td>'
+    + '</tr>';
+}
+
+function viewRecords(){
+  var mk = thisMonth();
+  var ms = state.meals.filter(function(m){ return monthKey(m.date) === mk; });
+  var mt = ms.reduce(function(a,m){ return a + m.total; },0);
+  var my = ms.reduce(function(a,m){ return a + m.perPerson; },0);
+  var led = debtLedger();
+  var rest = totalRest();
+  var sm = settleMap();
+  var all = state.meals.slice().sort(function(a,b){ return b.date.localeCompare(a.date) || b.id - a.id; });
+  var open = all.filter(function(m){ return !(sm[m.id] && sm[m.id].settled); });
+  var done = all.filter(function(m){ return sm[m.id] && sm[m.id].settled; });
+  var doneSum = done.reduce(function(a,m){ return a + m.total; },0);
+
+  var html = '<div class="grid stats stats3">'
+    + '<div class="stat c"><div class="k">本月总额</div><div class="v">' + money(mt) + '</div><div class="s">' + ms.length + ' 餐</div></div>'
+    + '<div class="stat g"><div class="k">本月我该付</div><div class="v">' + money(my) + '</div><div class="s">按人数拆分后我那份</div></div>'
+    + '<div class="stat"><div class="k">待收（别人还欠我）</div><div class="v" style="color:' + (rest > 0 ? 'var(--clay)' : 'var(--ink)') + '">' + money(rest) + '</div>'
+    + '<div class="s">' + (rest > 0 ? open.length + ' 餐没结' : '全结清了') + '</div></div>'
+    + '</div>';
+
+  /* 待收明细 */
+  var showLed = led.filter(function(t){ return t.owes > 0 || t.paid > 0; });
+  if(showLed.length && rest > 0.005){
+    html += '<div class="panel"><h2>待收 <span class="tagline">他什么时候给你都行，收到就点「收款」</span></h2>';
+    html += showLed.map(function(t){
+      return '<div class="owrow">'
+        + '<div class="nm2"><b>' + esc(t.name) + '</b> 应承担 ' + money(t.owes)
+        + (t.paid > 0 ? '<i>已收 ' + money(t.paid) + '</i>' : '') + '</div>'
+        + '<div style="display:flex;align-items:center;gap:10px">'
+        + '<span class="amt2' + (t.rest <= 0.005 ? ' zero' : '') + '">' + (t.rest > 0.005 ? '还欠 ' + money(t.rest) : '已结清') + '</span>'
+        + '<button class="sm' + (t.rest > 0.005 ? ' primary' : '') + '" data-act="openPay" data-id="' + t.id + '">收款</button>'
+        + '</div></div>';
+    }).join('');
+    html += '<div class="tips">收到钱记一笔，金额会自动先冲抵最早的几餐；冲完的餐会移到下面的「已结清」，不再占待收。</div>';
+    html += '</div>';
+  }
+
+  /* 未结清 + 已结清 */
+  html += '<div class="panel"><h2>每餐记录 <span class="tagline">总额原样保留，人均是另加的一列</span>'
+    + '<span style="margin-left:auto;display:flex;gap:6px"><button class="sm" data-act="openMembers">成员</button>'
+    + (rest > 0.005 ? '<button class="sm primary" data-act="openPay">记收款</button>' : '') + '</span></h2>';
+  html += open.length
+    ? '<table class="rec"><thead><tr><th>日期</th><th>菜品</th><th style="text-align:right">人数</th><th style="text-align:right">总额</th><th style="text-align:right">人均</th><th></th></tr></thead><tbody>'
+      + open.map(function(m){ return mealRow(m, sm[m.id]); }).join('')
+      + '</tbody></table>'
+    : '<div class="empty"><div class="big">🍚</div>' + (done.length ? '没有待结清的餐，全清了' : '还没有餐次记录') + '</div>';
+
+  if(done.length){
+    html += '<details class="settledbox"><summary>已结清（' + done.length + ' 餐 · 合计 ' + money(doneSum) + '）</summary>'
+      + '<table class="rec"><tbody>' + done.map(function(m){ return mealRow(m, sm[m.id]); }).join('') + '</tbody></table>'
+      + '</details>';
+  }
+  html += '<div class="totline"><span>合计（' + all.length + ' 餐）</span><b>' + money(all.reduce(function(a,m){ return a + m.total; },0)) + '</b></div>';
+
+  if(state.waste.length){
+    html += '<h2 style="margin-top:22px;font-size:14px">报废记录 <span class="tagline">不计入餐费</span></h2>'
+      + '<table class="rec"><tbody>' + state.waste.slice().reverse().map(function(w){
+          return '<tr><td data-l="日期" class="n" style="text-align:left;color:#8B8274">' + w.date.slice(5) + '</td>'
+            + '<td data-l="食材">' + esc(w.name) + ' · ' + num(w.qty) + esc(w.unit) + '</td>'
+            + '<td data-l="价值" class="n">' + money(w.cost) + '</td></tr>';
+        }).join('') + '</tbody></table>';
+  }
+  html += '</div>';
+  return html;
+}
+
+/* ================= 弹窗 / 提示 ================= */
+function toast(msg){
+  var el = document.createElement('div');
+  el.textContent = msg;
+  el.style.cssText = 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#2B2721;color:#fff;padding:10px 18px;border-radius:12px;font-size:13.5px;z-index:200;box-shadow:0 10px 30px -10px rgba(0,0,0,.5);max-width:88vw;text-align:center';
+  document.body.appendChild(el);
+  setTimeout(function(){ el.style.transition = 'opacity .4s'; el.style.opacity = '0'; setTimeout(function(){ el.remove(); }, 400); }, 1700);
+}
+function closeModal(){ $mask.classList.add('hidden'); $modal.innerHTML = ''; }
+
+function openWaste(id){
+  var b = state.batches.filter(function(x){ return String(x.id) === String(id); })[0];
+  if(!b) return;
+  $modal.innerHTML = '<h3>报废：' + esc(b.name) + '</h3>'
+    + '<p class="hint">这批入库 ' + b.date + '，现在还剩 ' + num(b.remaining) + esc(b.unit) + '。坏掉或扔了多少填这里，不计入餐费。</p>'
+    + '<div class="fld"><label>报废数量（' + esc(b.unit) + '）</label><input id="w-qty" type="number" step="any" min="0" value="' + num(b.remaining) + '"></div>'
+    + '<div class="foot"><button class="ghost" data-act="closeModal">取消</button><button class="danger" data-act="wasteOk" data-id="' + id + '">确认报废</button></div>';
+  $mask.classList.remove('hidden');
+}
+
+function openPeople(id){
+  var m = state.meals.filter(function(x){ return String(x.id) === String(id); })[0];
+  if(!m) return;
+  $modal.innerHTML = '<h3>改人数：' + esc(m.dish) + '</h3>'
+    + '<p class="hint">总额 ' + money(m.total) + ' 不会变，只按新人数重算人均。</p>'
+    + '<div class="fld"><label>几个人吃</label><input id="p-people" type="number" min="1" step="1" value="' + m.people + '"></div>'
+    + '<div class="foot"><button class="ghost" data-act="closeModal">取消</button><button class="primary" data-act="peopleOk" data-id="' + id + '">保存</button></div>';
+  $mask.classList.remove('hidden');
+}
+
+function openImport(){
+  $modal.innerHTML = '<h3>导入录入</h3>'
+    + '<p class="hint">把我在对话里给你的那段原样贴进来。支持三种写法：①一行一样的文字（名称 数量 单位 金额）②JSON 一批入库 / 一餐记录 ③完整备份。</p>'
+    + '<textarea id="imp-text" placeholder=\'入库：\n[{"name":"猪肉（前腿肉）","qty":2,"unit":"盒","amount":39.8,"date":"2026-12-31"}]\n\n一餐：\n{"meal":{"date":"2026-12-31","dish":"辣椒炒肉","people":2,"items":[{"name":"猪肉（前腿肉）","qty":1,"unit":"盒"},{"name":"青椒","qty":3,"unit":"个"}]}}\'></textarea>'
+    + '<p class="hint" style="margin:10px 0 0">入库：<code>name</code> 品名、<code>qty</code> 数量、<code>unit</code> 单位、<code>amount</code> 实付小计或 <code>unitPrice</code> 单价、<code>date</code> 日期。一餐会自动按先买先扣算钱。</p>'
+    + '<div class="foot"><button class="ghost" data-act="closeModal">取消</button><button class="primary" data-act="importOk">导进去</button></div>';
+  $mask.classList.remove('hidden');
+}
+
+/* 把 PENDING 里还没入过的数据合并进库存 */
+function applyPendingItems(){
+  if(!PENDING || !PENDING.length) return null;
+  var applied = state.applied || [];
+  var blocks = 0, added = 0, skipped = 0, anyPending = false;
+  PENDING.forEach(function(blk){ if(applied.indexOf(blk.id) < 0) anyPending = true; });
+  if(!anyPending) return null;
+  if(state.demo){ state = normalizeState({ batches:[], meals:[], waste:[], applied:applied, settings: state.settings || {people:2}, demo:false }); }
+  PENDING.forEach(function(blk){
+    if(applied.indexOf(blk.id) >= 0) return;
+    blocks++;
+    (blk.items || []).forEach(function(it){
+      var qty = +it.qty || 0;
+      if(!it.name || qty <= 0) return;
+      var nm = String(it.name).trim();
+      var amount = (it.amount !== undefined) ? +it.amount : qty * (+it.unitPrice || 0);
+      var dt = it.date || today();
+      var dup = state.batches.some(function(b){
+        return norm(b.name) === norm(nm) && b.date === dt &&
+          Math.abs(b.qty - qty) < 1e-9 && Math.abs(b.amount - amount) < 0.005;
+      });
+      if(dup){ skipped++; return; }
+      state.batches.push({ id:uid(), name:nm, qty:qty, remaining:qty,
+        unit: it.unit || '份', unitPrice: qty ? amount/qty : 0, amount: amount, date: dt });
+      added++;
+    });
+    applied.push(blk.id);
+  });
+  state.applied = applied;
+  state.demo = false;
+  save();
+  return { added:added, skipped:skipped };
+}
+
+/* 把 PENDING_MEALS 里还没入过的餐次记进餐次记录（会按先买先扣减库存） */
+function applyPendingMeals(){
+  if(!PENDING_MEALS || !PENDING_MEALS.length) return null;
+  var applied = state.applied || [];
+  var added = 0, last = null;
+  PENDING_MEALS.forEach(function(blk){
+    if(applied.indexOf(blk.id) >= 0) return;
+    var items = (blk.items || []).filter(function(i){ return i.name && (+i.qty) > 0; })
+      .map(function(i){ return { name:i.name, qty:+i.qty, unit:i.unit || '' }; });
+    if(!items.length) return;
+    if(state.demo){ state = normalizeState({ batches:[], meals:[], waste:[], applied:applied, settings: state.settings || {people:1}, demo:false }); }
+    var r = addMeal(blk.date || today(), blk.dish || '一餐', +blk.people || 1, items);
+    applied.push(blk.id);
+    added++;
+    last = r;
+  });
+  if(added){ state.applied = applied; save(); }
+  return added ? { added:added, last:last } : null;
+}
+
+/* 把 PENDING_RECIPES 里还没存过的菜谱合并进来 */
+function applyPendingRecipes(){
+  if(!PENDING_RECIPES || !PENDING_RECIPES.length) return null;
+  var applied = state.applied || [];
+  var added = 0;
+  PENDING_RECIPES.forEach(function(blk){
+    if(applied.indexOf(blk.id) >= 0) return;
+    if(state.recipes.some(function(r){ return norm(r.name) === norm(blk.name); })){ applied.push(blk.id); return; }
+    state.recipes.push({ id:uid(), name:String(blk.name).trim(), people:+blk.people || 2, note:blk.note || '',
+      items:(blk.items||[]).map(function(i){ return { name:i.name, qty:+i.qty||0, unit:i.unit||'' }; }) });
+    applied.push(blk.id); added++;
+  });
+  if(added){ state.applied = applied; state.demo = false; save(); }
+  return added ? { added:added } : null;
+}
+/* 把 PENDING_PAYMENTS 里还没入过的收款记进 payments（按成员名字对准人） */
+function applyPendingPayments(){
+  if(typeof PENDING_PAYMENTS === 'undefined' || !PENDING_PAYMENTS || !PENDING_PAYMENTS.length) return null;
+  var applied = state.applied || [];
+  var added = 0;
+  PENDING_PAYMENTS.forEach(function(blk){
+    if(applied.indexOf(blk.id) >= 0) return;
+    var others = state.members.filter(function(x){ return !x.me; });
+    var key = norm(blk.member || '');
+    var m = others.filter(function(x){ return norm(x.name) === key; })[0]
+         || others.filter(function(x){ return key && norm(x.name).indexOf(key) >= 0; })[0]
+         || others[0];
+    if(!m){
+      if(!state.members.length) return;
+      m = state.members[state.members.length - 1];
+    }
+    state.payments.push({ id: uid(), memberId: String(m.id), amount: +blk.amount || 0,
+      date: blk.date || today(), note: blk.note || '对话代记' });
+    applied.push(blk.id); added++;
+  });
+  if(added){ state.applied = applied; state.demo = false; save(); }
+  return added ? { added: added } : null;
+}
+
+
+/* 按行文本 → 入库数组：名称 数量 单位 [金额]，一行一样 */
+function parseBatchText(txt){
+  var curDate = today();
+  return String(txt||'').split(/\r?\n/).map(function(l){ return l.trim(); }).filter(Boolean).map(function(l){
+    // 单独一行写日期，就给后面的行用这个日期
+    var d = l.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})$/);
+    if(d){ curDate = d[1] + '-' + pad(d[2]) + '-' + pad(d[3]); return null; }
+    var m = l.match(/^(.*?)[\s,，]+([0-9]+(?:\.[0-9]+)?)\s*([^\s0-9]{0,6})(?:[\s,，]+([0-9]+(?:\.[0-9]+)?))?$/);
+    if(!m) return null;
+    var nm = m[1].trim(), qty = parseFloat(m[2]);
+    if(!nm || !(qty > 0)) return null;
+    return { name:nm, qty:qty, unit:(m[3] || '份').trim(),
+      amount:(m[4] !== undefined ? parseFloat(m[4]) : 0), date:curDate };
+  }).filter(Boolean);
+}
+
+/* 统一入口：入库数组 / 一餐对象 / 完整备份 */
+function importData(data){
+  // 第一次导入真实数据时，示例数据自动清掉，免得混在一起
+  if(state.demo && !(data && data.batches)){
+    state = normalizeState({ batches:[], meals:[], waste:[], settings: state.settings || {people:2}, demo:false });
+  }
+  if(Array.isArray(data)){
+    var n = 0, skip = 0;
+    data.forEach(function(it){
+      var qty = +it.qty || 0;
+      if(!it.name || qty <= 0) return;
+      var nm = String(it.name).trim();
+      var amount = (it.amount !== undefined) ? +it.amount : qty * (+it.unitPrice || 0);
+      var dt = it.date || today();
+      // 同一份数据重复点链接时，跳过完全相同的批次
+      var dup = state.batches.some(function(b){
+        return norm(b.name) === norm(nm) && b.date === dt &&
+          Math.abs(b.qty - qty) < 1e-9 && Math.abs(b.amount - amount) < 0.005;
+      });
+      if(dup){ skip++; return; }
+      state.batches.push({ id:uid(), name:nm, qty:qty, remaining:qty,
+        unit: it.unit || '份', unitPrice: qty ? amount/qty : 0, amount: amount, date: dt });
+      n++;
+    });
+    if(!n && skip) return { ok:true, tab:'inventory', msg:'这批已经在库里了，没有重复入账' };
+    if(!n) return { ok:false, msg:'没读到有效条目' };
+    state.demo = false; save();
+    return { ok:true, tab:'inventory', msg:'已入库 ' + n + ' 件' + (skip ? '，跳过 ' + skip + ' 件重复' : '') };
+  }
+
+  if(data && data.meal){
+    var m = data.meal;
+    var items = (m.items||[]).filter(function(i){ return i.name && (+i.qty) > 0; })
+      .map(function(i){ return { name:i.name, qty:+i.qty, unit:i.unit || '' }; });
+    if(!items.length) return { ok:false, msg:'这一餐没有可用食材' };
+    var r = addMeal(m.date || today(), m.dish || '一餐', +m.people || state.settings.people || 2, items);
+    return { ok:true, tab:'records', msg:'已入账 ' + r.meal.dish + ' ' + money(r.total) + '，人均 ' + money(r.meal.perPerson) };
+  }
+
+  if(data && data.batches){
+    state = normalizeState(data); state.demo = false; save();
+    return { ok:true, tab:'overview', msg:'备份已恢复' };
+  }
+
+  return { ok:false, msg:'格式看不懂：需要入库数组、一餐对象或备份文件' };
+}
+
+function doImport(){
+  var txt = document.getElementById('imp-text').value.trim();
+  if(!txt) return;
+  var data;
+  try{ data = JSON.parse(txt); }
+  catch(e){
+    var rows = parseBatchText(txt);
+    if(!rows.length){ toast('这段读不出来：要么是 JSON，要么一行一样「名称 数量 单位 金额」'); return; }
+    data = rows;
+  }
+  var r = importData(data);
+  if(!r.ok){ toast(r.msg); return; }
+  closeModal();
+  if(r.tab) tab = r.tab;
+  render();
+  toast(r.msg);
+}
+
+/* 一条链接直接灌数据： #in=<编码后的JSON>  或  #meal=<编码后的JSON> */
+function applyHashPayload(){
+  var h = String(location.hash || '').replace(/^#/, '');
+  if(!h) return false;
+  var m = h.match(/^(in|meal)=(.+)$/);
+  if(!m) return false;
+  var data;
+  try{ data = JSON.parse(decodeURIComponent(m[2])); }
+  catch(e){ toast('链接里的数据读不懂，可能复制不完整'); return false; }
+  if(m[1] === 'meal' && !(data && data.meal)) data = { meal: data };
+  var r = importData(data);
+  try{ history.replaceState(null, '', location.pathname + location.search); }catch(e){}
+  if(!r.ok){ toast(r.msg); return false; }
+  if(r.tab) tab = r.tab;
+  render();
+  toast(r.msg);
+  return true;
+}
+
+function doExport(){
+  var blob = new Blob([JSON.stringify(state, null, 2)], {type:'application/json'});
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = '食材账本备份-' + today() + '.json';
+  a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 3000);
+  toast('备份已下载');
+}
+
+/* ================= 事件 ================= */
+document.getElementById('tabs').addEventListener('click', function(e){
+  var b = e.target.closest('button[data-tab]');
+  if(!b) return;
+  tab = b.dataset.tab;
+  render();
+  window.scrollTo({top:0, behavior:'smooth'});
+});
+
+document.addEventListener('click', function(e){
+  var el = e.target.closest('[data-act]');
+  if(!el) return;
+  var act = el.dataset.act;
+
+  if(act === 'go'){ tab = el.dataset.tab; render(); window.scrollTo({top:0, behavior:'smooth'}); return; }
+
+  if(act === 'addBatch'){
+    var name = document.getElementById('b-name').value.trim();
+    var qty = parseFloat(document.getElementById('b-qty').value);
+    var amount = parseFloat(document.getElementById('b-amount').value);
+    var unit = document.getElementById('b-unit').value.trim();
+    var date = document.getElementById('b-date').value || today();
+    if(!name){ toast('食材名不能空'); return; }
+    if(!(qty > 0)){ toast('数量要大于 0'); return; }
+    if(isNaN(amount) || amount < 0){ toast('填一下实付金额'); return; }
+    if(!unit) unit = '份';
+    state.batches.push({ id:uid(), name:name, qty:qty, remaining:qty, unit:unit, unitPrice: amount/qty, amount:amount, date:date });
+    state.demo = false; save(); render(); toast('已入库');
+    return;
+  }
+
+  if(act === 'parsePaste'){ doParsePaste(); return; }
+  if(act === 'clearPaste'){ document.getElementById('paste-txt').value = ''; return; }
+
+  if(act === 'addRow'){
+    var rows = document.getElementById('rows');
+    rows.insertAdjacentHTML('beforeend', rowHTML('','',''));
+    bindMeal();
+    return;
+  }
+  if(act === 'delRow'){
+    var rw = document.getElementById('rows');
+    if(rw.children.length <= 1){ toast('至少留一行'); return; }
+    el.closest('[data-row]').remove();
+    return;
+  }
+  if(act === 'preview'){ doPreview(); return; }
+  if(act === 'commit'){ doCommit(); return; }
+  if(act === 'cancelPreview'){ document.getElementById('previewBox').innerHTML = ''; return; }
+
+  if(act === 'waste'){ openWaste(el.dataset.id); return; }
+  if(act === 'wasteOk'){
+    var b2 = state.batches.filter(function(x){ return String(x.id) === String(el.dataset.id); })[0];
+    var q = parseFloat(document.getElementById('w-qty').value);
+    if(!b2 || !(q > 0)){ toast('填个数量'); return; }
+    var take = Math.min(q, b2.remaining);
+    b2.remaining -= take;
+    state.waste.push({ date:today(), name:b2.name, qty:take, unit:b2.unit, cost: take * b2.unitPrice });
+    state.demo = false; save(); closeModal(); render(); toast('已记报废');
+    return;
+  }
+
+  if(act === 'delMeal'){
+    var id = String(el.dataset.id);
+    state.meals = state.meals.filter(function(m){ return String(m.id) !== id; });
+    save(); render(); toast('已删除（库存不会自动退回）');
+    return;
+  }
+
+  if(act === 'editPeople'){ openPeople(el.dataset.id); return; }
+  if(act === 'peopleOk'){
+    var pm2 = state.meals.filter(function(x){ return String(x.id) === String(el.dataset.id); })[0];
+    var pp = parseInt(document.getElementById('p-people').value, 10);
+    if(!pm2 || !(pp >= 1)){ toast('人数至少 1 人'); return; }
+    pm2.people = pp;
+    pm2.perPerson = Math.round(pm2.total / pp * 100) / 100;
+    state.settings.people = pp;
+    save(); closeModal(); render(); toast('已按 ' + pp + ' 人重算，人均 ' + money(pm2.perPerson));
+    return;
+  }
+  if(act === 'openPay'){ openPay(el.dataset.id || ''); return; }
+  if(act === 'payOk'){
+    var pw = document.getElementById('pay-who').value;
+    var pa = parseFloat(document.getElementById('pay-amt').value);
+    if(!(pa > 0)){ toast('金额要大于 0'); return; }
+    state.payments.push({ id: uid(), memberId: pw, amount: pa,
+      date: document.getElementById('pay-date').value || today(),
+      note: document.getElementById('pay-note').value.trim() });
+    state.demo = false; save(); closeModal(); render();
+    var r2 = totalRest();
+    toast('已记收款 ' + money(pa) + '，' + (r2 > 0.005 ? '还欠 ' + money(r2) : '全部结清了'));
+    return;
+  }
+  if(act === 'openMembers'){ openMembers(); return; }
+  if(act === 'memberAdd'){
+    var mrows = document.getElementById('m-rows');
+    mrows.insertAdjacentHTML('beforeend', memberRowHTML({ id: 'new' + uid(), name: '', me: false }));
+    var last = mrows.querySelector('[data-mrow]:last-child .m-name'); if(last) last.focus();
+    return;
+  }
+  if(act === 'memberDel'){
+    el.closest('[data-mrow]').remove();
+    return;
+  }
+  if(act === 'memberOk'){
+    var rows = Array.prototype.map.call(document.querySelectorAll('#m-rows [data-mrow]'), function(r){
+      return { id: r.dataset.id, name: r.querySelector('.m-name').value.trim(), me: !!r.querySelector('.who') && r.querySelector('.who').textContent.indexOf('我付') >= 0 };
+    });
+    rows = rows.filter(function(r){ return r.name || r.me; });
+    if(!rows.length){ toast('至少留一位'); return; }
+    var base = state.members[0];
+    var next = rows.map(function(r, i){ return { id: (String(r.id).indexOf('new') === 0 ? String(uid()) : String(r.id)), name: r.name || ('成员' + (i+1)), me: r.me }; });
+    if(!next.some(function(x){ return x.me; })) next[0].me = true;
+    state.members = next;
+    state.demo = false; save(); closeModal(); render(); toast('成员已保存');
+    return;
+  }
+
+  if(act === 'editBatch'){ openBatchEdit(el.dataset.id || ''); return; }
+  if(act === 'batchOk'){
+    var b = state.batches.filter(function(x){ return String(x.id) === String(el.dataset.id); })[0];
+    if(!b){ toast('这批找不到了'); return; }
+    var nb = document.getElementById('eb-name').value.trim();
+    var nq = parseFloat(document.getElementById('eb-qty').value);
+    var nr = parseFloat(document.getElementById('eb-rem').value);
+    var na = parseFloat(document.getElementById('eb-amount').value);
+    if(!nb){ toast('食材名不能空'); return; }
+    if(!(nq > 0)){ toast('总量要大于 0'); return; }
+    b.name = nb;
+    b.qty = nq;
+    b.remaining = (isNaN(nr) ? nq : Math.max(0, Math.min(nq, nr)));
+    b.unit = document.getElementById('eb-unit').value.trim() || b.unit;
+    b.amount = (isNaN(na) ? b.amount : Math.max(0, na));
+    b.unitPrice = b.qty > 0 ? b.amount / b.qty : 0;
+    b.date = document.getElementById('eb-date').value || b.date;
+    state.demo = false; save(); closeModal(); render();
+    toast('已改：' + b.name + ' 剩 ' + num(b.remaining) + ' ' + b.unit);
+    return;
+  }
+  if(act === 'delBatch'){
+    var d = state.batches.filter(function(x){ return String(x.id) === String(el.dataset.id); })[0];
+    if(!d) return;
+    if(!confirm('删掉「' + d.name + ' ' + num(d.remaining) + d.unit + '」这一批？删了就回不来了。')) return;
+    state.batches = state.batches.filter(function(x){ return String(x.id) !== String(el.dataset.id); });
+    state.demo = false; save(); render();
+    toast('已删掉这一批');
+    return;
+  }
+
+  if(act === 'openRecipe'){ openRecipe(el.dataset.id || ''); return; }
+  if(act === 'rcRowAdd'){
+    document.getElementById('rc-rows').insertAdjacentHTML('beforeend', rcRow('','',''));
+    return;
+  }
+  if(act === 'rcRowDel'){
+    var rr = document.getElementById('rc-rows');
+    if(rr.children.length <= 1){ toast('至少留一行'); return; }
+    el.closest('[data-row]').remove();
+    return;
+  }
+  if(act === 'recipeOk'){
+    var rn = document.getElementById('rc-name').value.trim();
+    var rp = parseInt(document.getElementById('rc-people').value, 10) || 1;
+    var ritems = Array.prototype.map.call(document.querySelectorAll('#rc-rows [data-row]'), function(w){
+      return { name: w.querySelector('.r-name').value.trim(),
+        qty: parseFloat(w.querySelector('.r-qty').value) || 0,
+        unit: w.querySelector('.r-unit').value.trim() };
+    }).filter(function(x){ return x.name && x.qty > 0; });
+    if(!rn){ toast('菜名不能空'); return; }
+    if(!ritems.length){ toast('至少写一样食材'); return; }
+    var rid = el.dataset.id;
+    if(rid){
+      var ex = state.recipes.filter(function(x){ return String(x.id) === String(rid); })[0];
+      if(ex){ ex.name = rn; ex.people = rp; ex.items = ritems; }
+    }else{
+      state.recipes.push({ id:uid(), name:rn, people:rp, items:ritems, note:'' });
+    }
+    state.demo = false; save(); closeModal(); render(); toast('菜谱已保存：' + rn);
+    return;
+  }
+  if(act === 'recipeDel'){
+    var rd = String(el.dataset.id);
+    state.recipes = state.recipes.filter(function(x){ return String(x.id) !== rd; });
+    save(); render(); toast('菜谱已删');
+    return;
+  }
+  if(act === 'cookRecipe'){
+    var out2 = cookRecipeById(el.dataset.id, 1, 0, today());
+    if(!out2){ toast('没找到这个菜谱'); return; }
+    render();
+    toast('已记 ' + out2.recipe.name + ' ' + money(out2.total) + '，人均 ' + money(out2.meal.perPerson)
+      + (out2.short.length ? '（' + out2.short.map(function(x){ return x.name; }).join('、') + ' 不够）' : ''));
+    return;
+  }
+  if(act === 'saveAsRecipe'){
+    var sm = state.meals.filter(function(x){ return String(x.id) === String(el.dataset.id); })[0];
+    if(!sm) return;
+    if(state.recipes.some(function(r){ return norm(r.name) === norm(sm.dish); })){ toast('已经有同名菜谱了'); return; }
+    state.recipes.push({ id:uid(), name:sm.dish, people:sm.people, note:'来自 ' + sm.date + ' 那餐',
+      items: sm.items.map(function(i){ return { name:i.name, qty:i.qty, unit:i.unit }; }) });
+    save(); render(); toast('已存成菜谱：' + sm.dish);
+    return;
+  }
+  if(act === 'openStd'){ openStd(el.dataset.id || ''); return; }
+  if(act === 'stdOk'){
+    var sn = document.getElementById('st-name').value.trim();
+    if(!sn){ toast('食材名不能空'); return; }
+    var raw = document.getElementById('st-units').value.trim();
+    var units = {};
+    String(raw).split(/[,，;；]/).forEach(function(seg){
+      var mm2 = seg.match(/^\s*([^=＝:：]+)\s*[=＝:：]\s*([0-9.]+)\s*$/);
+      if(mm2 && +mm2[2] > 0) units[mm2[1].trim()] = +mm2[2];
+    });
+    var sid = el.dataset.id;
+    if(sid){
+      var sx = state.standards.filter(function(x){ return String(x.id) === String(sid); })[0];
+      if(sx){ sx.name = sn; sx.alias = document.getElementById('st-alias').value.trim();
+        sx.units = units; sx.note = document.getElementById('st-note').value.trim(); }
+    }else{
+      var dupStd = state.standards.filter(function(x){ return norm(x.name) === norm(sn); })[0];
+      if(dupStd){
+        dupStd.alias = document.getElementById('st-alias').value.trim();
+        dupStd.units = units;
+        dupStd.note = document.getElementById('st-note').value.trim();
+      }else{
+        state.standards.push({ id:uid(), name:sn, alias:document.getElementById('st-alias').value.trim(),
+          units:units, note:document.getElementById('st-note').value.trim() });
+      }
+    }
+    save(); closeModal(); render(); toast('标准已保存：' + sn);
+    return;
+  }
+
+  if(act === 'import'){ openImport(); return; }
+  if(act === 'importOk'){ doImport(); return; }
+  if(act === 'export'){ doExport(); return; }
+  if(act === 'closeModal'){ closeModal(); return; }
+  if(act === 'fresh'){
+    state = normalizeState({ batches:[], meals:[], waste:[], settings:{people:2}, demo:false });
+    save(); render(); toast('已清空，开始记你的账');
+    return;
+  }
+});
+
+$mask.addEventListener('click', function(e){ if(e.target === $mask) closeModal(); });
+
+window.addEventListener('error', function(e){
+  if($app && !$app.innerHTML){ $app.innerHTML = '<div class="panel"><h2>页面出错</h2><div class="tips">' + esc(e.message) + '</div></div>'; }
+});
+
+var pend = applyPendingItems();
+var pmeal = applyPendingMeals();
+var prec = applyPendingRecipes();
+var ppay = applyPendingPayments();
+if(pend && pend.added){ tab = 'inventory'; }
+if(pmeal && pmeal.added){ tab = 'records'; }
+if(prec && prec.added){ tab = 'recipes'; }
+render();
+if(pmeal && pmeal.added){
+  toast('已记一餐 ' + money(pmeal.last.total) + '，人均 ' + money(pmeal.last.meal.perPerson));
+}else if(pend && (pend.added || pend.skipped)){
+  toast(pend.added ? ('已自动入库 ' + pend.added + ' 件' + (pend.skipped ? '，跳过 ' + pend.skipped + ' 件重复' : '')) : '这批已经在库里了');
+}
+applyHashPayload();
+window.addEventListener('hashchange', function(){ applyHashPayload(); });
+
+(function(){
+  var nf = document.getElementById('navfill');
+  var nw = document.querySelector('.navwrap');
+  if(!nf || !nw) return;
+  function syncNav(){
+    var r = nw.getBoundingClientRect();
+    var stuck = r.top <= 0.5;
+    nw.classList.toggle('stuck', stuck);
+    nf.style.height = Math.round(r.height) + 'px';
+    nf.style.opacity = stuck ? 1 : 0;
+  }
+  window.addEventListener('scroll', syncNav, {passive:true});
+  window.addEventListener('resize', syncNav);
+  syncNav();
+})();
+</script>
+</body>
+</html>
