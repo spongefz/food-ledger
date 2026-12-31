@@ -1221,6 +1221,15 @@ function toast(msg){
   setTimeout(function(){ el.style.transition = 'opacity .4s'; el.style.opacity = '0'; setTimeout(function(){ el.remove(); }, 400); }, 1700);
 }
 function closeModal(){ $mask.classList.add('hidden'); $modal.innerHTML = ''; }
+var confirmCb = null;
+function openConfirm(msg, okText, cb){
+  confirmCb = cb || null;
+  $modal.innerHTML = '<h3>' + esc(okText || '确认') + '</h3>'
+    + '<p class="hint">' + esc(msg) + '</p><div class="foot">'
+    + '<button class="ghost" data-act="closeModal">取消</button>'
+    + '<button class="danger" data-act="confirmOk">' + esc(okText || '确定') + '</button></div>';
+  $mask.classList.remove('hidden');
+}
 
 function openWaste(id){
   var b = state.batches.filter(function(x){ return String(x.id) === String(id); })[0];
@@ -1597,10 +1606,11 @@ document.addEventListener('click', function(e){
   if(act === 'delBatch'){
     var d = state.batches.filter(function(x){ return String(x.id) === String(el.dataset.id); })[0];
     if(!d) return;
-    if(!confirm('删掉「' + d.name + ' ' + num(d.remaining) + d.unit + '」这一批？删了就回不来了。')) return;
-    state.batches = state.batches.filter(function(x){ return String(x.id) !== String(el.dataset.id); });
-    state.demo = false; save(); render();
-    toast('已删掉这一批');
+    openConfirm('删掉「' + d.name + ' ' + num(d.remaining) + d.unit + '」这一批？删了就回不来了。', '删掉', function(){
+      state.batches = state.batches.filter(function(x){ return String(x.id) !== String(el.dataset.id); });
+      state.demo = false; save(); render();
+      toast('已删掉这一批');
+    });
     return;
   }
 
@@ -1691,7 +1701,8 @@ document.addEventListener('click', function(e){
   if(act === 'import'){ openImport(); return; }
   if(act === 'importOk'){ doImport(); return; }
   if(act === 'export'){ doExport(); return; }
-  if(act === 'closeModal'){ closeModal(); return; }
+  if(act === 'closeModal'){ confirmCb = null; closeModal(); return; }
+  if(act === 'confirmOk'){ var _cb = confirmCb; confirmCb = null; closeModal(); if(_cb) _cb(); return; }
   if(act === 'fresh'){
     state = normalizeState({ batches:[], meals:[], waste:[], settings:{people:2}, demo:false });
     save(); render(); toast('已清空，开始记你的账');
