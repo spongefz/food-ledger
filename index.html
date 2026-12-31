@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#F5F1E9">
 <title>食材账本 · 入库 / 出库 / 分摊</title>
 <link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Sans+SC:wght@400;500;700&display=swap">
@@ -261,6 +261,11 @@
     .cellwrap .det{line-height:1.5}
     .modal{padding:18px;border-radius:16px}
     .modal textarea{min-height:140px;font-size:12px}
+  }
+  /* 手机端：所有输入控件字号 ≥16px，聚焦时不再自动放大页面 */
+  @media(max-width:900px){
+    input,select,textarea,.modal textarea,.paste textarea{font-size:16px !important}
+    html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   }
 </style>
 </head>
