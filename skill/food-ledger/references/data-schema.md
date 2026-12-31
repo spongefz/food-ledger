@@ -6,7 +6,7 @@
 
 ```js
 {
-  batches: [ { id, name, qty, remaining, unit, unitPrice, amount, date } ],  // 采购批次（先买先扣按 date 升序）
+  batches: [ { id, name, qty, remaining, unit, unitPrice, amount, date, time } ],  // 采购批次（先买先扣按 date 升序；展示按 date+time 新到旧，用完沉底）
   meals:   [ { id, date, dish, people, members:[memberId], total, perPerson, items:[{name,qty,unit,cost}] } ],
   waste:   [ { date, name, qty, unit, cost } ],        // 报废，不计入餐费
   standards: [ { id, name, alias, units:{ '个':4, '颗':45 }, note } ],  // 换算标准
@@ -30,6 +30,7 @@
 | items[].amount | 二选一 | 实付小计（推荐） |
 | items[].unitPrice | 二选一 | 单价，amount = qty × unitPrice |
 | items[].date | 否 | 入库日期，缺省今天 |
+| items[].time | 否 | 入库时分，`HH:MM`，如 `13:25`；只用于展示和排序，缺省为空 |
 
 ## PENDING_MEALS（一餐）
 

@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#F5F1E9">
 <title>食材账本 · 入库 / 出库 / 分摊</title>
 <link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Sans+SC:wght@400;500;700&display=swap">
@@ -116,10 +116,14 @@
   .batch .fll.low{background:linear-gradient(90deg,#D08A57,#E3B183)}
   .batch .qty{font-variant-numeric:tabular-nums;font-weight:500}
   .batch .qty small{color:var(--muted);font-weight:400}
+  .batch .mrow{display:flex;align-items:center;gap:12px;margin-top:5px}
+  .batch .mrow .track{flex:1 1 auto;min-width:50px;margin-top:0}
+  .batch .pr,.batch .am{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .batch .am{color:#5D564B}
   .chip{display:inline-block;font-size:11px;padding:1px 7px;border-radius:20px;margin-left:6px;vertical-align:1px;white-space:nowrap}
   .chip.first{background:var(--green-s);color:var(--green)}
   .chip.lowc{background:var(--clay-s);color:var(--clay)}
-  .batch .ops{text-align:right;white-space:nowrap}
+  .batch .ops{display:flex;align-items:center;justify-content:flex-end;gap:6px;white-space:nowrap;transform:translateY(7px)}
   .batch .ops .sm{padding:3px 7px;font-size:12px}
 
   .rows{display:grid;gap:8px;margin:12px 0}
@@ -213,8 +217,11 @@
     .stdrow .scv{grid-column:1;color:var(--green);font-size:12.5px}
     .stdrow .snt{display:none}
     .stdrow .ops{grid-row:1 / span 2;grid-column:2;align-self:center}
-    .batch{grid-template-columns:56px 1fr auto;gap:8px}
-    .batch .midrow{font-size:12px}
+    .batch{grid-template-columns:52px 1fr auto;align-items:center;gap:8px;padding:9px 12px}
+    .batch .mrow{flex-wrap:wrap;gap:2px 8px;margin-top:4px}
+    .batch .mrow .track{flex:1 1 100%}
+    .batch .am{margin-left:auto}
+    .batch .ops{transform:none}
   }
   @media(max-width:640px){
     :root{--pad:12px}
@@ -255,6 +262,11 @@
     .modal{padding:18px;border-radius:16px}
     .modal textarea{min-height:140px;font-size:12px}
   }
+  /* 手机端：所有输入控件字号 ≥16px，聚焦时不再自动放大页面 */
+  @media(max-width:900px){
+    input,select,textarea,.modal textarea,.paste textarea{font-size:16px !important}
+    html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+  }
 </style>
 </head>
 <body>
@@ -292,7 +304,7 @@
 
 <script>
 /* ================= 基础 ================= */
-var KEY = 'foodledger.v3';
+var KEY = 'foodledger.v6';
 function norm(s){ return String(s||'').replace(/\s+/g,'').toLowerCase(); }
 function money(n){ return '¥' + (Math.round((n||0)*100)/100).toFixed(2); }
 function num(n){ return String(Math.round((n||0)*100)/100); }
@@ -314,6 +326,24 @@ function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ re
 var PENDING_MEALS = [];
 var PENDING = [];
 
+/* =========================================================
+   食材标准：把「3 个辣椒」「1 颗蒜」换算成克（市面常见规格估算）
+   ========================================================= */
+var DEFAULT_STANDARDS = [
+ { id:'std-xiaomila', name:'小米椒', alias:'小米辣/指天椒', units:{'个':4}, note:'小米辣单果 3.5–5g，小个实测约 2.3g/个，这里取 4g' },
+ { id:'std-luosijiao', name:'螺丝椒', alias:'螺丝辣椒', units:{'个':80}, note:'螺丝椒单果常见 76–97g，取 80g' },
+ { id:'std-qingjiao', name:'青椒', alias:'尖椒/杭椒', units:{'个':100}, note:'菜椒、尖椒单果约 100–150g，取 100g（估算）' },
+ { id:'std-dasuan', name:'紫皮大蒜', alias:'大蒜/蒜', units:{'瓣':4,'颗':45}, note:'一瓣 3–4.2g 取 4g；一整头约 45g' },
+ { id:'std-xiangcong', name:'香葱', alias:'小葱/葱', units:{'根':10}, note:'一根 8–12g，取 10g（估算）' },
+ { id:'std-jidan', name:'鸡蛋', alias:'', units:{'个':50}, note:'一个鸡蛋约 50g' },
+ { id:'std-tudou', name:'黄心土豆', alias:'土豆/马铃薯', units:{'个':200}, note:'中等个约 200g' },
+ { id:'std-shengcai', name:'生菜', alias:'', units:{'颗':300}, note:'一颗约 300g（估算）' },
+ { id:'std-jiang', name:'生姜', alias:'姜', units:{'片':3,'块':20}, note:'一片约 3g，一块约 20g（估算）' },
+ { id:'std-yuntun', name:'小云吞', alias:'云吞/馄饨', units:{'只':8}, note:'盒马 409g/50 只 ≈ 8.2g/只' },
+ { id:'std-zhurou', name:'猪肉（前腿肉）', alias:'猪肉/前腿肉', units:{'盒':400}, note:'盒马一盒常见 400g，按你买到的规格改' },
+ { id:'std-guamian', name:'龙须挂面', alias:'挂面', units:{'袋':800}, note:'按包装 800g/袋' }
+];
+
 /* 对话侧写入：菜谱（我把配方写进来，你刷新即存） */
 var PENDING_RECIPES = [];
 /* 对话侧写入：收款（他说「室友把钱给我了」，我写进这里） */
@@ -328,7 +358,7 @@ function normalizeState(s){
       qty: qty, remaining: (b.remaining === undefined ? qty : +b.remaining),
       unitPrice: +b.unitPrice || 0,
       amount: (b.amount !== undefined ? +b.amount : qty * (+b.unitPrice || 0)),
-      date: b.date || today() };
+      date: b.date || today(), time: b.time || '' };
   });
   if(!Array.isArray(s.members) || !s.members.length){
     s.members = [ { id:'me', name:'我', me:true }, { id:'m1', name:'室友', me:false } ];
@@ -407,55 +437,19 @@ function demo(){
   return normalizeState({ batches:batches, meals:meals, waste:[], settings:{people:2}, demo:true });
 }
 
-/* 旧版本兼容：页面曾用过 foodledger.v1 / v2 / v3 三个存储键，
-   换键名会让用户以为「账被覆盖了」。这里把所有旧键里的记录合并成本轮这份。 */
-var LEGACY_KEYS = ['foodledger.v1','foodledger.v2','foodledger.v3'];
-function stateWeight(s){
-  return (s.batches||[]).length*2 + (s.meals||[]).length*2 + (s.payments||[]).length
-       + (s.waste||[]).length + (s.recipes||[]).length;
-}
-function mergeStateInto(base, other){
-  var changed = false;
-  function addList(key, mkSig){
-    var seen = {};
-    (base[key]||[]).forEach(function(x){ seen[mkSig(x)] = 1; });
-    (other[key]||[]).forEach(function(x){
-      var k = mkSig(x);
-      if(seen[k]) return;
-      seen[k] = 1; base[key].push(x); changed = true;
-    });
-  }
-  addList('batches', function(b){ return [b.name,b.qty,b.amount,b.date].join('|'); });
-  addList('meals',   function(m){ return [m.date,m.dish,m.total,m.people].join('|'); });
-  addList('payments',function(p){ return [p.memberId,p.amount,p.date].join('|'); });
-  addList('waste',   function(w){ return [w.date,w.name,w.qty].join('|'); });
-  addList('recipes', function(r){ return norm(r.name); });
-  var ap = base.applied || [];
-  (other.applied||[]).forEach(function(id){ if(ap.indexOf(id) < 0){ ap.push(id); changed = true; } });
-  base.applied = ap;
-  if(other.demo === false) base.demo = false;
-  if(other.settings && other.settings.people) base.settings.people = other.settings.people;
-  return changed;
-}
-
+/* 历史旧槽位：本轮不再合并旧备份，打开页面后直接清掉这些旧槽位，避免旧记录回灌复活。 */
+var LEGACY_KEYS = ['foodledger.v1','foodledger.v2','foodledger.v3','foodledger.v4','foodledger.v5'];
 function load(){
-  var found = [];
-  LEGACY_KEYS.forEach(function(k){
-    try{
-      var raw = localStorage.getItem(k);
-      if(!raw) return;
-      var s = JSON.parse(raw);
-      if(s && Array.isArray(s.batches)) found.push({ key:k, s: normalizeState(s) });
-    }catch(e){}
-  });
-  if(!found.length) return normalizeState({ batches:[], meals:[], waste:[], recipes:[], settings:{people:2}, demo:false });
-  found.sort(function(a,b){ return stateWeight(b.s) - stateWeight(a.s); });
-  var base = found[0].s, changed = false;
-  for(var i=1;i<found.length;i++){ if(mergeStateInto(base, found[i].s)) changed = true; }
-  if(changed || found[0].key !== KEY){
-    try{ localStorage.setItem(KEY, JSON.stringify(base)); }catch(e){}
-  }
-  return base;
+  var raw = null;
+  try{ raw = localStorage.getItem(KEY); }catch(e){}
+  // 一次性清掉所有历史旧槽位
+  LEGACY_KEYS.forEach(function(k){ try{ localStorage.removeItem(k); }catch(e){} });
+  if(!raw) return normalizeState({ batches:[], meals:[], waste:[], recipes:[], settings:{people:2}, demo:false });
+  try{
+    var s = JSON.parse(raw);
+    if(s && Array.isArray(s.batches)) return normalizeState(s);
+  }catch(e){}
+  return normalizeState({ batches:[], meals:[], waste:[], recipes:[], settings:{people:2}, demo:false });
 }
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} }
 
@@ -686,6 +680,7 @@ function cookRecipeById(rid, factor, people, date){
 
 /* ================= 渲染 ================= */
 var tab = 'overview';
+var invFilter = 'all';
 var $app = document.getElementById('app');
 var $mask = document.getElementById('mask');
 var $modal = document.getElementById('modal');
@@ -782,14 +777,31 @@ function viewOverview(){
 
 /* ---------- 食材库 ---------- */
 function viewInventory(){
+  function ts(b){ return (b.date||'') + ' ' + (b.time||''); }
   var groups = {}, keys = [];
   state.batches.forEach(function(b){
     var k = norm(b.name) + '|' + b.unit;
     if(!groups[k]){ groups[k] = { name:b.name, unit:b.unit, items:[] }; keys.push(k); }
     groups[k].items.push(b);
   });
-  keys.forEach(function(k){ groups[k].items.sort(function(a,b){ return a.date.localeCompare(b.date) || a.id - b.id; }); });
-  var list = keys.map(function(k){ return groups[k]; }).sort(function(a,b){ return a.name.localeCompare(b.name,'zh'); });
+  keys.forEach(function(k){
+    groups[k].items.sort(function(a,b){
+      var aDone = a.remaining <= 1e-9, bDone = b.remaining <= 1e-9;
+      if(aDone !== bDone) return aDone ? 1 : -1;
+      return ts(b).localeCompare(ts(a)) || b.id - a.id;
+    });
+  });
+  function gRem(g){ return g.items.reduce(function(a,b){ return a + b.remaining; },0); }
+  var list = keys.map(function(k){ return groups[k]; }).sort(function(a,b){
+    var aDone = gRem(a) <= 1e-9, bDone = gRem(b) <= 1e-9;
+    if(aDone !== bDone) return aDone ? 1 : -1;
+    return ts(b.items[0]).localeCompare(ts(a.items[0]));
+  });
+  if(invFilter === 'active') list = list.filter(function(g){ return gRem(g) > 1e-9; });
+  else if(invFilter === 'done') list = list.filter(function(g){ return gRem(g) <= 1e-9; });
+  var cntAll = state.batches.length;
+  var cntActive = state.batches.filter(function(b){ return b.remaining > 1e-9; }).length;
+  var cntDone = cntAll - cntActive;
   var names = foodNames();
   var units = ['盒','个','袋','瓶','桶','包','千克','克','把','斤','块'];
 
@@ -807,7 +819,9 @@ function viewInventory(){
     + '<div class="tips">一次买一堆：把整张小票发我，我回你一段数据，点右上角「导入录入」贴进去，全部入到食材库。</div>'
     + '</div>';
 
-  html += '<div class="panel"><h2>库存明细 <span class="tagline">同一食材按入库先后排，最上面那批先被扣</span></h2>';
+  function invChip(f,label,n){ var on = invFilter===f; return '<button class="sm '+(on?'primary':'ghost')+'" data-act="invFilter" data-f="'+f+'">'+label+' '+n+'</button>'; }
+  html += '<div class="panel"><h2>库存明细 <span class="tagline">按入库时间新到旧，已用完沉底</span></h2>';
+  html += '<div style="display:flex;gap:8px;margin:10px 0 2px">' + invChip('all','全部',cntAll) + invChip('active','在用',cntActive) + invChip('done','已用完',cntDone) + '</div>';
   html += list.length
     ? list.map(function(gp){
         var totalRem = gp.items.reduce(function(a,b){ return a + b.remaining; },0);
@@ -818,14 +832,15 @@ function viewInventory(){
           + gp.items.map(function(b,i){
               var pct = b.qty > 0 ? Math.max(0, Math.min(1, b.remaining / b.qty)) : 0;
               return '<div class="batch">'
-                + '<div class="d">' + b.date.slice(5) + '</div>'
+                + '<div class="d">' + b.date.slice(5) + (b.time ? ' ' + esc(b.time) : '') + '</div>'
                 + '<div class="mid"><div class="qty">' + num(b.remaining) + ' <small>/ ' + num(b.qty) + ' ' + esc(b.unit) + '</small>'
                 + (i === 0 && b.remaining > 1e-9 ? '<span class="chip first">先出</span>' : '')
                 + (pct > 0 && pct <= .25 ? '<span class="chip lowc">快没了</span>' : '')
                 + (b.remaining <= 1e-9 ? '<span class="chip">已用完</span>' : '')
                 + '</div>'
-                + '<div class="track"><div class="fll ' + (pct <= .25 ? 'low' : '') + '" style="width:' + (pct*100) + '%"></div></div>'
-                + '<div class="midrow"><span>' + price(b.unitPrice) + ' / ' + esc(b.unit) + '</span><span>' + money(b.amount) + '</span></div>'
+                + '<div class="mrow"><div class="track"><div class="fll ' + (pct <= .25 ? 'low' : '') + '" style="width:' + (pct*100) + '%"></div></div>'
+                + '<span class="pr">' + price(b.unitPrice) + ' / ' + esc(b.unit) + '</span>'
+                + '<span class="am">' + money(b.amount) + '</span></div>'
                 + '</div>'
                 + '<div class="ops">'
                 + '<button class="sm" data-act="editBatch" data-id="' + b.id + '">改</button>'
@@ -1195,6 +1210,15 @@ function toast(msg){
   setTimeout(function(){ el.style.transition = 'opacity .4s'; el.style.opacity = '0'; setTimeout(function(){ el.remove(); }, 400); }, 1700);
 }
 function closeModal(){ $mask.classList.add('hidden'); $modal.innerHTML = ''; }
+var confirmCb = null;
+function openConfirm(msg, okText, cb){
+  confirmCb = cb || null;
+  $modal.innerHTML = '<h3>' + esc(okText || '确认') + '</h3>'
+    + '<p class="hint">' + esc(msg) + '</p><div class="foot">'
+    + '<button class="ghost" data-act="closeModal">取消</button>'
+    + '<button class="danger" data-act="confirmOk">' + esc(okText || '确定') + '</button></div>';
+  $mask.classList.remove('hidden');
+}
 
 function openWaste(id){
   var b = state.batches.filter(function(x){ return String(x.id) === String(id); })[0];
@@ -1248,7 +1272,7 @@ function applyPendingItems(){
       });
       if(dup){ skipped++; return; }
       state.batches.push({ id:uid(), name:nm, qty:qty, remaining:qty,
-        unit: it.unit || '份', unitPrice: qty ? amount/qty : 0, amount: amount, date: dt });
+        unit: it.unit || '份', unitPrice: qty ? amount/qty : 0, amount: amount, date: dt, time: it.time || '' });
       added++;
     });
     applied.push(blk.id);
@@ -1356,7 +1380,7 @@ function importData(data){
       });
       if(dup){ skip++; return; }
       state.batches.push({ id:uid(), name:nm, qty:qty, remaining:qty,
-        unit: it.unit || '份', unitPrice: qty ? amount/qty : 0, amount: amount, date: dt });
+        unit: it.unit || '份', unitPrice: qty ? amount/qty : 0, amount: amount, date: dt, time: it.time || '' });
       n++;
     });
     if(!n && skip) return { ok:true, tab:'inventory', msg:'这批已经在库里了，没有重复入账' };
@@ -1444,6 +1468,8 @@ document.addEventListener('click', function(e){
   var act = el.dataset.act;
 
   if(act === 'go'){ tab = el.dataset.tab; render(); window.scrollTo({top:0, behavior:'smooth'}); return; }
+
+  if(act === 'invFilter'){ invFilter = el.dataset.f; render(); return; }
 
   if(act === 'addBatch'){
     var name = document.getElementById('b-name').value.trim();
@@ -1571,10 +1597,11 @@ document.addEventListener('click', function(e){
   if(act === 'delBatch'){
     var d = state.batches.filter(function(x){ return String(x.id) === String(el.dataset.id); })[0];
     if(!d) return;
-    if(!confirm('删掉「' + d.name + ' ' + num(d.remaining) + d.unit + '」这一批？删了就回不来了。')) return;
-    state.batches = state.batches.filter(function(x){ return String(x.id) !== String(el.dataset.id); });
-    state.demo = false; save(); render();
-    toast('已删掉这一批');
+    openConfirm('删掉「' + d.name + ' ' + num(d.remaining) + d.unit + '」这一批？删了就回不来了。', '删掉', function(){
+      state.batches = state.batches.filter(function(x){ return String(x.id) !== String(el.dataset.id); });
+      state.demo = false; save(); render();
+      toast('已删掉这一批');
+    });
     return;
   }
 
@@ -1665,7 +1692,8 @@ document.addEventListener('click', function(e){
   if(act === 'import'){ openImport(); return; }
   if(act === 'importOk'){ doImport(); return; }
   if(act === 'export'){ doExport(); return; }
-  if(act === 'closeModal'){ closeModal(); return; }
+  if(act === 'closeModal'){ confirmCb = null; closeModal(); return; }
+  if(act === 'confirmOk'){ var _cb = confirmCb; confirmCb = null; closeModal(); if(_cb) _cb(); return; }
   if(act === 'fresh'){
     state = normalizeState({ batches:[], meals:[], waste:[], settings:{people:2}, demo:false });
     save(); render(); toast('已清空，开始记你的账');
