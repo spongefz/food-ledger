@@ -127,6 +127,10 @@
   .batch .ops .sm{padding:3px 7px;font-size:12px}
 
   .rows{display:grid;gap:8px;margin:12px 0}
+  .pchips{display:flex;flex-wrap:wrap;gap:8px}
+  .pchip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:20px;padding:6px 12px;font-size:13px;color:var(--ink2);cursor:pointer}
+  .pchip input{position:absolute;opacity:0;width:0;height:0}
+  .pchip.on{background:var(--green-s);border-color:#CFE1D5;color:var(--green);font-weight:500}
   .rowline{display:grid;grid-template-columns:1.6fr .7fr .7fr 34px;gap:8px;align-items:center}
   .rowline .x{border:none;background:#F7F2E9;border-radius:9px;color:var(--muted);width:34px;height:36px;line-height:1;font-size:16px;padding:0}
   .rowline .x:hover{background:var(--clay-s);color:var(--clay)}
@@ -304,7 +308,7 @@
 
 <script>
 /* ================= 基础 ================= */
-var KEY = 'foodledger.v8';
+var KEY = 'foodledger.v9';
 function norm(s){ return String(s||'').replace(/\s+/g,'').toLowerCase(); }
 function money(n){ return '¥' + (Math.round((n||0)*100)/100).toFixed(2); }
 function num(n){ return String(Math.round((n||0)*100)/100); }
@@ -438,7 +442,7 @@ function demo(){
 }
 
 /* 历史旧槽位：本轮不再合并旧备份，打开页面后直接清掉这些旧槽位，避免旧记录回灌复活。 */
-var LEGACY_KEYS = ['foodledger.v1','foodledger.v2','foodledger.v3','foodledger.v4','foodledger.v5','foodledger.v6','foodledger.v7'];
+var LEGACY_KEYS = ['foodledger.v1','foodledger.v2','foodledger.v3','foodledger.v4','foodledger.v5','foodledger.v6','foodledger.v7','foodledger.v8'];
 function load(){
   var raw = null;
   try{ raw = localStorage.getItem(KEY); }catch(e){}
@@ -499,13 +503,16 @@ function foodNames(){
 }
 function displayName(k){ var b = state.batches.filter(function(x){ return norm(x.name) === k; })[0]; return b ? b.name : k; }
 
-function addMeal(date, dish, people, reqs, slot, time){
+function addMeal(date, dish, people, reqs, slot, time, memberIds){
   var res = deduct(reqs, true);
   var total = Math.round(res.reduce(function(a,r){ return a + r.cost; },0) * 100) / 100;
-  people = Math.max(1, people || 1);
+  var ids = (Array.isArray(memberIds) && memberIds.length ? memberIds.map(String)
+    : state.members.slice(0, Math.max(1, people || 1)).map(function(x){ return String(x.id); }));
+  if(ids.indexOf('me') < 0) ids.unshift('me');
+  people = Math.max(1, ids.length);
   var meal = {
     id: uid(), date: date || today(), slot: slot || '', time: time || '', dish: dish || '一餐', people: people,
-    members: state.members.slice(0, Math.max(1, people)).map(function(x){ return String(x.id); }),
+    members: ids,
     total: total, perPerson: Math.round(total/people*100)/100,
     items: res.map(function(r){ return { name:r.name, qty:r.qty, unit:r.unit, cost:Math.round(r.cost*100)/100 }; })
   };
@@ -713,8 +720,7 @@ function viewOverview(){
   state.batches.forEach(function(b){ if(b.remaining > 1e-9) kindMap[norm(b.name)] = 1; });
   var kinds = Object.keys(kindMap).length;
 
-  var mk = thisMonth();
-  var ms = state.meals.filter(function(m){ return monthKey(m.date) === mk; });
+  var ms = state.meals;
   var monthTotal = ms.reduce(function(a,m){ return a + m.total; },0);
   var myShare = ms.reduce(function(a,m){ return a + m.perPerson; },0);
 
@@ -740,13 +746,13 @@ function viewOverview(){
   var html = '<div class="grid stats">'
     + '<div class="stat g"><div class="k">冰箱里还值多少钱</div><div class="v">' + money(stockValue) + '</div><div class="s">按批次单价折算剩余</div></div>'
     + '<div class="stat"><div class="k">在库食材</div><div class="v">' + kinds + ' <span style="font-size:13px;color:#8B8274">种</span></div><div class="s">共 ' + state.batches.filter(function(b){ return b.remaining > 1e-9; }).length + ' 个批次</div></div>'
-    + '<div class="stat c"><div class="k">本月餐费成本</div><div class="v">' + money(monthTotal) + '</div><div class="s">' + ms.length + ' 餐 · 平均 ' + (ms.length ? money(monthTotal/ms.length) : '¥0.00') + ' / 餐</div></div>'
+    + '<div class="stat c"><div class="k">累计餐费成本</div><div class="v">' + money(monthTotal) + '</div><div class="s">' + ms.length + ' 餐 · 平均 ' + (ms.length ? money(monthTotal/ms.length) : '¥0.00') + ' / 餐</div></div>'
     + '<div class="stat"><div class="k">待收（别人还欠我）</div><div class="v" style="color:' + (totalRest() > 0 ? 'var(--clay)' : 'var(--ink)') + '">' + money(totalRest()) + '</div>'
     + '<div class="s">本月我该付 ' + money(myShare) + '</div></div>'
     + '</div>';
 
   html += '<div class="two" style="margin-top:14px">';
-  html += '<div class="panel" style="margin-top:0"><h2>本月钱花在哪 <span class="tagline">按食材消耗成本</span></h2>';
+  html += '<div class="panel" style="margin-top:0"><h2>钱花在哪 <span class="tagline">按食材消耗成本</span></h2>';
   html += top.length
     ? '<div class="bars">' + top.map(function(t){
         return '<div class="bar-row"><div class="nm" title="' + esc(displayName(t[0])) + '">' + esc(displayName(t[0])) + '</div>'
@@ -874,7 +880,9 @@ function viewMeal(){
     + '<div class="fld span2"><label>菜品</label><input id="m-dish" placeholder="辣椒炒肉"></div>'
     + '<div class="fld"><label>日期</label><input id="m-date" type="date" value="' + today() + '"></div>'
     + '<div class="fld"><label>餐次</label><select id="m-slot"><option value="">不限</option><option>早餐</option><option>午餐</option><option>下午</option><option>晚餐</option></select></div>'
-    + '<div class="fld"><label>几个人吃</label><input id="m-people" type="number" step="1" min="1" value="' + (state.settings.people || 2) + '"></div>'
+    + '<div class="fld span2"><label>一起吃的人（勾选这餐参与分摊的人）</label>'
+    + '<div class="pchips" id="m-members">' + memberChipsHTML(defaultMemberIds()) + '</div>'
+    + '<div style="margin-top:6px"><button class="sm ghost" type="button" data-act="mealMemberAdd">+ 加一位一起吃的人</button></div></div>'
     + '<div class="fld span2" style="align-self:end"><button class="primary" data-act="preview">算一下这餐花多少</button></div>'
     + '</div>'
     + '<div class="rows" id="rows">' + rowHTML('','','') + '</div>'
@@ -899,6 +907,27 @@ function readRows(){
       unit: r.querySelector('.r-unit').value.trim() };
   }).filter(function(r){ return r.name && r.qty > 0; });
 }
+function defaultMemberIds(){
+  return ['me'];
+}
+function memberChipsHTML(checkedIds){
+  checkedIds = (checkedIds || []).map(String);
+  return state.members.map(function(m){
+    var on = checkedIds.indexOf(String(m.id)) >= 0;
+    return '<label class="pchip' + (on ? ' on' : '') + '">'
+      + '<input type="checkbox" class="m-check" value="' + esc(m.id) + '"' + (on ? ' checked' : '') + (m.me ? ' disabled' : '') + '>'
+      + '<span>' + esc(m.name) + (m.me ? '（我）' : '') + '</span></label>';
+  }).join('');
+}
+function readMealMembers(){
+  return Array.prototype.map.call(document.querySelectorAll('#m-members .m-check:checked'), function(c){ return c.value; });
+}
+function syncChipChips(){
+  Array.prototype.forEach.call(document.querySelectorAll('#m-members .pchip'), function(lb){
+    var cb = lb.querySelector('.m-check');
+    lb.classList.toggle('on', cb.checked);
+  });
+}
 function bindMeal(){
   Array.prototype.forEach.call(document.querySelectorAll('#rows .r-name'), function(inp){
     inp.addEventListener('change', function(){
@@ -909,6 +938,9 @@ function bindMeal(){
       }
     });
   });
+  Array.prototype.forEach.call(document.querySelectorAll('#m-members .m-check'), function(cb){
+    cb.addEventListener('change', syncChipChips);
+  });
 }
 
 function doParsePaste(){
@@ -918,7 +950,11 @@ function doParsePaste(){
   if(!r.items.length){ toast('没认出食材和用量，检查是不是每行「名字 数量 单位」'); return; }
   if(r.dish) document.getElementById('m-dish').value = r.dish;
   if(r.date) document.getElementById('m-date').value = r.date;
-  if(r.people) document.getElementById('m-people').value = r.people;
+  if(r.people && r.people > 1){
+    var extra = state.members.filter(function(x){ return !x.me; }).slice(0, r.people - 1).map(function(x){ return String(x.id); });
+    document.getElementById('m-members').innerHTML = memberChipsHTML(['me'].concat(extra));
+    bindMeal();
+  }
   document.getElementById('rows').innerHTML = r.items.map(function(it){
     var u = it.unit || unitOf(it.name) || '';
     return rowHTML(it.name, it.qty, u);
@@ -934,7 +970,9 @@ function doPreview(){
   if(!reqs.length){ toast('先把食材和用量填上，或用上面整段粘贴'); return; }
   var res = deduct(reqs, false);
   var total = res.reduce(function(a,r){ return a + r.cost; },0);
-  var people = Math.max(1, parseInt(document.getElementById('m-people').value,10) || 1);
+  var mids = readMealMembers();
+  if(!mids.length) mids = ['me'];
+  var people = mids.length;
   var per = total / people;
   var shorts = res.filter(function(r){ return r.short > 1e-9; });
 
@@ -963,9 +1001,9 @@ function doCommit(){
   if(!reqs.length) return;
   var dish = document.getElementById('m-dish').value.trim();
   var date = document.getElementById('m-date').value || today();
-  var people = Math.max(1, parseInt(document.getElementById('m-people').value,10) || 1);
   var slot = document.getElementById('m-slot').value.trim();
-  var r = addMeal(date, dish, people, reqs, slot);
+  var mids = readMealMembers();
+  var r = addMeal(date, dish, 0, reqs, slot, '', mids);
   document.getElementById('m-dish').value = '';
   document.getElementById('rows').innerHTML = rowHTML('','','');
   document.getElementById('paste-txt').value = '';
@@ -1124,35 +1162,36 @@ function mealRow(m, st){
       ? '<span class="chip paidc">已结清</span>'
       : '<span class="chip owe">欠 ' + money(st.rest) + (st.who ? ' · ' + esc(st.who) : '') + '</span>';
   }
+  var who = mealMembers(m).map(memberName).join('、');
   return '<tr>'
     + '<td data-l="日期" class="n" style="text-align:left;color:#8B8274">' + m.date.slice(5) + (m.slot ? ' <span class="chip first">' + esc(m.slot) + '</span>' : '') + (m.time ? ' <span class="chip first">' + esc(m.time) + '</span>' : '') + '</td>'
     + '<td data-l="菜品"><div class="cellwrap"><div class="dish">' + esc(m.dish) + '</div><div class="det">'
-    + m.items.map(function(i){ return esc(i.name) + ' ' + num(i.qty) + esc(i.unit); }).join(' · ') + '</div></div></td>'
+    + m.items.map(function(i){ return esc(i.name) + ' ' + num(i.qty) + esc(i.unit); }).join(' · ')
+    + (who ? '<br>一起吃：' + esc(who) : '') + '</div></div></td>'
     + '<td data-l="人数" class="n"><span class="who">' + m.people + ' 人</span></td>'
     + '<td data-l="总额" class="n money">' + money(m.total) + '</td>'
     + '<td data-l="人均" class="n per">' + money(m.perPerson) + chip + '</td>'
-    + '<td class="n"><button class="sm" data-act="editPeople" data-id="' + m.id + '">人数</button> '
+    + '<td class="n"><button class="sm" data-act="editPeople" data-id="' + m.id + '">成员</button> '
     + '<button class="sm" data-act="saveAsRecipe" data-id="' + m.id + '">存菜谱</button> '
     + '<button class="sm danger" data-act="delMeal" data-id="' + m.id + '">删</button></td>'
     + '</tr>';
 }
 
 function viewRecords(){
-  var mk = thisMonth();
-  var ms = state.meals.filter(function(m){ return monthKey(m.date) === mk; });
+  var all = state.meals.slice().sort(function(a,b){ return b.date.localeCompare(a.date) || b.id - a.id; });
+  var ms = all;
   var mt = ms.reduce(function(a,m){ return a + m.total; },0);
   var my = ms.reduce(function(a,m){ return a + m.perPerson; },0);
   var led = debtLedger();
   var rest = totalRest();
   var sm = settleMap();
-  var all = state.meals.slice().sort(function(a,b){ return b.date.localeCompare(a.date) || b.id - a.id; });
   var open = all.filter(function(m){ return !(sm[m.id] && sm[m.id].settled); });
   var done = all.filter(function(m){ return sm[m.id] && sm[m.id].settled; });
   var doneSum = done.reduce(function(a,m){ return a + m.total; },0);
 
   var html = '<div class="grid stats stats3">'
-    + '<div class="stat c"><div class="k">本月总额</div><div class="v">' + money(mt) + '</div><div class="s">' + ms.length + ' 餐</div></div>'
-    + '<div class="stat g"><div class="k">本月我该付</div><div class="v">' + money(my) + '</div><div class="s">按人数拆分后我那份</div></div>'
+    + '<div class="stat c"><div class="k">累计总额</div><div class="v">' + money(mt) + '</div><div class="s">' + ms.length + ' 餐</div></div>'
+    + '<div class="stat g"><div class="k">累计我该付</div><div class="v">' + money(my) + '</div><div class="s">按人数拆分后我那份</div></div>'
     + '<div class="stat"><div class="k">待收（别人还欠我）</div><div class="v" style="color:' + (rest > 0 ? 'var(--clay)' : 'var(--ink)') + '">' + money(rest) + '</div>'
     + '<div class="s">' + (rest > 0 ? open.length + ' 餐没结' : '全结清了') + '</div></div>'
     + '</div>';
@@ -1235,10 +1274,16 @@ function openWaste(id){
 function openPeople(id){
   var m = state.meals.filter(function(x){ return String(x.id) === String(id); })[0];
   if(!m) return;
-  $modal.innerHTML = '<h3>改人数：' + esc(m.dish) + '</h3>'
-    + '<p class="hint">总额 ' + money(m.total) + ' 不会变，只按新人数重算人均。</p>'
-    + '<div class="fld"><label>几个人吃</label><input id="p-people" type="number" min="1" step="1" value="' + m.people + '"></div>'
+  var ids = mealMembers(m);
+  $modal.innerHTML = '<h3>改一起吃的人：' + esc(m.dish) + '</h3>'
+    + '<p class="hint">勾选这餐参与分摊的人；总额 ' + money(m.total) + ' 不变，按勾选人数重算人均。</p>'
+    + '<div class="pchips" id="p-members">' + memberChipsHTML(ids) + '</div>'
     + '<div class="foot"><button class="ghost" data-act="closeModal">取消</button><button class="primary" data-act="peopleOk" data-id="' + id + '">保存</button></div>';
+  Array.prototype.forEach.call(document.querySelectorAll('#p-members .m-check'), function(cb){
+    cb.addEventListener('change', function(){
+      var lb = cb.closest('.pchip'); lb.classList.toggle('on', cb.checked);
+    });
+  });
   $mask.classList.remove('hidden');
 }
 
@@ -1529,12 +1574,24 @@ document.addEventListener('click', function(e){
   if(act === 'editPeople'){ openPeople(el.dataset.id); return; }
   if(act === 'peopleOk'){
     var pm2 = state.meals.filter(function(x){ return String(x.id) === String(el.dataset.id); })[0];
-    var pp = parseInt(document.getElementById('p-people').value, 10);
-    if(!pm2 || !(pp >= 1)){ toast('人数至少 1 人'); return; }
-    pm2.people = pp;
-    pm2.perPerson = Math.round(pm2.total / pp * 100) / 100;
-    state.settings.people = pp;
-    save(); closeModal(); render(); toast('已按 ' + pp + ' 人重算，人均 ' + money(pm2.perPerson));
+    if(!pm2){ return; }
+    var pids = Array.prototype.map.call(document.querySelectorAll('#p-members .m-check:checked'), function(c){ return c.value; });
+    if(!pids.length) pids = ['me'];
+    pm2.members = pids;
+    pm2.people = pids.length;
+    pm2.perPerson = Math.round(pm2.total / pids.length * 100) / 100;
+    state.settings.people = pids.length;
+    state.demo = false; save(); closeModal(); render();
+    toast('已按 ' + pids.length + ' 人重算，人均 ' + money(pm2.perPerson));
+    return;
+  }
+  if(act === 'mealMemberAdd'){
+    var nid = String(uid());
+    state.members.push({ id:nid, name:'新成员', me:false });
+    var cur = readMealMembers(); cur.push(nid);
+    document.getElementById('m-members').innerHTML = memberChipsHTML(cur);
+    bindMeal(); state.demo = false; save();
+    toast('已加一位，可在「成员」里改名');
     return;
   }
   if(act === 'openPay'){ openPay(el.dataset.id || ''); return; }
