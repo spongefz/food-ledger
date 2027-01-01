@@ -689,6 +689,7 @@ function cookRecipeById(rid, factor, people, date){
 /* ================= 渲染 ================= */
 var tab = 'overview';
 var invFilter = 'all';
+var recMonth = '';
 var $app = document.getElementById('app');
 var $mask = document.getElementById('mask');
 var $modal = document.getElementById('modal');
@@ -709,6 +710,10 @@ function render(){
     if(tab === 'records')   body = viewRecords();
     $app.innerHTML = banner + body;
     if(tab === 'meal') bindMeal();
+    if(tab === 'records'){
+      var sel = document.getElementById('rec-month');
+      if(sel) sel.addEventListener('change', function(){ recMonth = sel.value; render(); });
+    }
   }catch(e){
     $app.innerHTML = '<div class="panel"><h2>页面出错</h2><div class="tips">' + esc(e.message) + '</div></div>';
   }
@@ -1180,9 +1185,15 @@ function mealRow(m, st){
 
 function viewRecords(){
   var all = state.meals.slice().sort(function(a,b){ return b.date.localeCompare(a.date) || b.id - a.id; });
-  var ms = all;
-  var mt = ms.reduce(function(a,m){ return a + m.total; },0);
-  var my = ms.reduce(function(a,m){ return a + m.perPerson; },0);
+  var monthSet = {};
+  all.forEach(function(m){ monthSet[monthKey(m.date)] = 1; });
+  var months = Object.keys(monthSet).sort().reverse();
+  var curMk = monthKey(today());
+  if(months.indexOf(curMk) < 0) months.unshift(curMk);
+  if(recMonth && months.indexOf(recMonth) < 0) recMonth = '';
+  var filtered = recMonth ? all.filter(function(m){ return monthKey(m.date) === recMonth; }) : all;
+  var mt = filtered.reduce(function(a,m){ return a + m.total; },0);
+  var my = filtered.reduce(function(a,m){ return a + m.perPerson; },0);
   var led = debtLedger();
   var rest = totalRest();
   var sm = settleMap();
@@ -1191,10 +1202,17 @@ function viewRecords(){
   var done = shared.filter(function(m){ return sm[m.id] && sm[m.id].settled; });
   var doneSum = done.reduce(function(a,m){ return a + m.total; },0);
 
-  var html = '<div class="grid stats stats3">'
-    + '<div class="stat c"><div class="k">累计总额</div><div class="v">' + money(mt) + '</div><div class="s">' + ms.length + ' 餐</div></div>'
-    + '<div class="stat g"><div class="k">累计我该付</div><div class="v">' + money(my) + '</div><div class="s">按人数拆分后我那份</div></div>'
-    + '<div class="stat"><div class="k">待收（别人还欠我）</div><div class="v" style="color:' + (rest > 0 ? 'var(--clay)' : 'var(--ink)') + '">' + money(rest) + '</div>'
+  function monthLabel(mk){ var p = mk.split('-'); return p[0] + '年' + (+p[1]) + '月'; }
+  var monthOpts = '<option value="">全部月份</option>' + months.map(function(mk){
+    return '<option value="' + mk + '"' + (mk === recMonth ? ' selected' : '') + '>' + esc(monthLabel(mk)) + '</option>';
+  }).join('');
+
+  var html = '<div class="panel" style="margin-top:0;padding:14px 18px"><div class="fld" style="max-width:230px"><label>按月份筛选</label>'
+    + '<select id="rec-month">' + monthOpts + '</select></div></div>';
+  html += '<div class="grid stats stats3">'
+    + '<div class="stat c"><div class="k">' + (recMonth ? '本月总额' : '累计总额') + '</div><div class="v">' + money(mt) + '</div><div class="s">' + filtered.length + ' 餐</div></div>'
+    + '<div class="stat g"><div class="k">' + (recMonth ? '本月我该付' : '累计我该付') + '</div><div class="v">' + money(my) + '</div><div class="s">按人数拆分后我那份</div></div>'
+    + '<div class="stat"><div class="k">待收（别人还欠我 · 全部未收）</div><div class="v" style="color:' + (rest > 0 ? 'var(--clay)' : 'var(--ink)') + '">' + money(rest) + '</div>'
     + '<div class="s">' + (rest > 0 ? open.length + ' 餐没结' : '全结清了') + '</div></div>'
     + '</div>';
 
@@ -1219,9 +1237,9 @@ function viewRecords(){
   html += '<div class="panel"><h2>每餐记录 <span class="tagline">总额原样保留，人均是另加的一列</span>'
     + '<span style="margin-left:auto;display:flex;gap:6px"><button class="sm" data-act="openMembers">成员</button>'
     + (rest > 0.005 ? '<button class="sm primary" data-act="openPay">记收款</button>' : '') + '</span></h2>';
-  html += all.length
+  html += filtered.length
     ? '<table class="rec"><thead><tr><th>日期</th><th>菜品</th><th style="text-align:right">人数</th><th style="text-align:right">总额</th><th style="text-align:right">人均</th><th></th></tr></thead><tbody>'
-      + all.map(function(m){ return mealRow(m, sm[m.id]); }).join('')
+      + filtered.map(function(m){ return mealRow(m, sm[m.id]); }).join('')
       + '</tbody></table>'
     : '<div class="empty"><div class="big">🍚</div>' + (done.length ? '没有待结清的餐，全清了' : '还没有餐次记录') + '</div>';
 
