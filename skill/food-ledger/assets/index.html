@@ -304,7 +304,7 @@
 
 <script>
 /* ================= 基础 ================= */
-var KEY = 'foodledger.v7';
+var KEY = 'foodledger.v8';
 function norm(s){ return String(s||'').replace(/\s+/g,'').toLowerCase(); }
 function money(n){ return '¥' + (Math.round((n||0)*100)/100).toFixed(2); }
 function num(n){ return String(Math.round((n||0)*100)/100); }
@@ -323,8 +323,8 @@ function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ re
    你刷新页面 → 自动入库，不用粘贴、不用点链接。
    每个块有唯一 id，入过就记进 state.applied，不会重复。
    ========================================================= */
-var PENDING_MEALS = [];
-var PENDING = [];
+var PENDING_MEALS =  [];
+var PENDING =  [];
 
 /* =========================================================
    食材标准：把「3 个辣椒」「1 颗蒜」换算成克（市面常见规格估算）
@@ -371,7 +371,7 @@ function normalizeState(s){
   });
   s.meals = (s.meals||[]).map(function(m){
     var people = +m.people || 1, total = +m.total || 0;
-    return { id: m.id || uid(), date: m.date || today(), slot: m.slot || '', dish: m.dish || '一餐',
+    return { id: m.id || uid(), date: m.date || today(), slot: m.slot || '', time: m.time || '', dish: m.dish || '一餐',
       people: people, total: total,
       members: (Array.isArray(m.members) && m.members.length ? m.members.map(String)
         : s.members.slice(0, Math.max(1, people)).map(function(x){ return String(x.id); })),
@@ -438,7 +438,7 @@ function demo(){
 }
 
 /* 历史旧槽位：本轮不再合并旧备份，打开页面后直接清掉这些旧槽位，避免旧记录回灌复活。 */
-var LEGACY_KEYS = ['foodledger.v1','foodledger.v2','foodledger.v3','foodledger.v4','foodledger.v5','foodledger.v6'];
+var LEGACY_KEYS = ['foodledger.v1','foodledger.v2','foodledger.v3','foodledger.v4','foodledger.v5','foodledger.v6','foodledger.v7'];
 function load(){
   var raw = null;
   try{ raw = localStorage.getItem(KEY); }catch(e){}
@@ -499,12 +499,12 @@ function foodNames(){
 }
 function displayName(k){ var b = state.batches.filter(function(x){ return norm(x.name) === k; })[0]; return b ? b.name : k; }
 
-function addMeal(date, dish, people, reqs, slot){
+function addMeal(date, dish, people, reqs, slot, time){
   var res = deduct(reqs, true);
   var total = Math.round(res.reduce(function(a,r){ return a + r.cost; },0) * 100) / 100;
   people = Math.max(1, people || 1);
   var meal = {
-    id: uid(), date: date || today(), slot: slot || '', dish: dish || '一餐', people: people,
+    id: uid(), date: date || today(), slot: slot || '', time: time || '', dish: dish || '一餐', people: people,
     members: state.members.slice(0, Math.max(1, people)).map(function(x){ return String(x.id); }),
     total: total, perPerson: Math.round(total/people*100)/100,
     items: res.map(function(r){ return { name:r.name, qty:r.qty, unit:r.unit, cost:Math.round(r.cost*100)/100 }; })
@@ -1125,7 +1125,7 @@ function mealRow(m, st){
       : '<span class="chip owe">欠 ' + money(st.rest) + (st.who ? ' · ' + esc(st.who) : '') + '</span>';
   }
   return '<tr>'
-    + '<td data-l="日期" class="n" style="text-align:left;color:#8B8274">' + m.date.slice(5) + (m.slot ? ' <span class="chip first">' + esc(m.slot) + '</span>' : '') + '</td>'
+    + '<td data-l="日期" class="n" style="text-align:left;color:#8B8274">' + m.date.slice(5) + (m.slot ? ' <span class="chip first">' + esc(m.slot) + '</span>' : '') + (m.time ? ' <span class="chip first">' + esc(m.time) + '</span>' : '') + '</td>'
     + '<td data-l="菜品"><div class="cellwrap"><div class="dish">' + esc(m.dish) + '</div><div class="det">'
     + m.items.map(function(i){ return esc(i.name) + ' ' + num(i.qty) + esc(i.unit); }).join(' · ') + '</div></div></td>'
     + '<td data-l="人数" class="n"><span class="who">' + m.people + ' 人</span></td>'
@@ -1296,7 +1296,7 @@ function applyPendingMeals(){
       .map(function(i){ return { name:i.name, qty:+i.qty, unit:i.unit || '' }; });
     if(!items.length) return;
     if(state.demo){ state = normalizeState({ batches:[], meals:[], waste:[], applied:applied, settings: state.settings || {people:1}, demo:false }); }
-    var r = addMeal(blk.date || today(), blk.dish || '一餐', +blk.people || 1, items, blk.slot);
+    var r = addMeal(blk.date || today(), blk.dish || '一餐', +blk.people || 1, items, blk.slot, blk.time);
     applied.push(blk.id);
     added++;
     last = r;
