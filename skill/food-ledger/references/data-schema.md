@@ -7,7 +7,7 @@
 ```js
 {
   batches: [ { id, name, qty, remaining, unit, unitPrice, amount, date, time } ],  // 采购批次（先买先扣按 date 升序；展示按 date+time 新到旧，用完沉底）
-  meals:   [ { id, date, slot, time, dish, people, members:[memberId], total, perPerson, items:[{name,qty,unit,cost}] } ],
+  meals:   [ { id, date, slot, time, dish, people, members:[memberId], total, perPerson, items:[{name,qty,unit,cost,price}] } ],
   waste:   [ { date, name, qty, unit, cost } ],        // 报废，不计入餐费
   standards: [ { id, name, alias, units:{ '个':4, '颗':45 }, note } ],  // 换算标准
   recipes: [ { id, name, people, note, items:[{name,qty,unit}] } ],     // 菜谱（1 份的量）
@@ -43,7 +43,8 @@
 | dish | 是 | 菜名（也是「存菜谱」时的默认名） |
 | people | 否 | 参与人数，缺省 1；实际以 `members` 勾选的成员数为准 |
 | members | 否 | 参与这餐分摊的成员 id 列表；缺省只含「我」。成员从全局名单里按餐勾选，可在成员管理里增改 |
-| items[].name/qty/unit | 是 | 用量；**不要写金额**，由库存单价自动算 |
+| items[].name/qty/unit | 是 | 用量；库存里有的食材由库存单价自动算成本 |
+| items[].price | 否 | 库外食材（外面吃、不在库存里）的单价（元/单位）；填了就按 `price × qty` 计入这餐成本，缺省或 0 则按 0 记 |
 
 ## PENDING_RECIPES（菜谱）
 

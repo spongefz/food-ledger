@@ -132,6 +132,7 @@
   .pchip input{position:absolute;opacity:0;width:0;height:0}
   .pchip.on{background:var(--green-s);border-color:#CFE1D5;color:var(--green);font-weight:500}
   .rowline{display:grid;grid-template-columns:1.6fr .7fr .7fr 34px;gap:8px;align-items:center}
+  #rows .rowline{grid-template-columns:1.6fr .7fr .7fr .85fr 34px}
   .rowline .x{border:none;background:#F7F2E9;border-radius:9px;color:var(--muted);width:34px;height:36px;line-height:1;font-size:16px;padding:0}
   .rowline .x:hover{background:var(--clay-s);color:var(--clay)}
   .preview{margin-top:14px;border:1px solid #D9E6DD;background:linear-gradient(180deg,#F6FBF7,#F2F8F3);border-radius:14px;padding:16px 18px}
@@ -248,6 +249,7 @@
     .stat .k{font-size:12px}
     .stat::after{width:52px;height:52px}
     .rowline{grid-template-columns:1fr 58px 58px 34px;gap:6px}
+    #rows .rowline{grid-template-columns:1fr 52px 52px 62px 30px;gap:6px}
     .bar-row{grid-template-columns:64px 1fr 58px;gap:8px;font-size:13px}
     .sumrow .big{font-size:21px}
     .preview{padding:14px}
@@ -327,8 +329,8 @@ function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ re
    你刷新页面 → 自动入库，不用粘贴、不用点链接。
    每个块有唯一 id，入过就记进 state.applied，不会重复。
    ========================================================= */
-var PENDING_MEALS =  [];
-var PENDING =  [];
+var PENDING_MEALS = [];
+var PENDING = [];
 
 /* =========================================================
    食材标准：把「3 个辣椒」「1 颗蒜」换算成克（市面常见规格估算）
@@ -475,6 +477,7 @@ function resolveName(name){
 function deduct(requests, mutate){
   var pool = mutate ? state.batches : state.batches.map(function(b){ return Object.assign({}, b); });
   return requests.map(function(r){
+    var manualPrice = (+r.price || 0);
     r = { name: resolveName(r.name), qty: r.qty, unit: r.unit };
     var list = pool.filter(function(b){ return norm(b.name) === norm(r.name) && b.remaining > 1e-9; })
       .sort(function(a,b){ return a.date.localeCompare(b.date) || a.id - b.id; });
@@ -486,7 +489,13 @@ function deduct(requests, mutate){
       parts.push({ date:b.date, take:take, unit:b.unit, cost:c, unitPrice:b.unitPrice });
       b.remaining -= take; need -= take; cost += c;
     });
-    return { name:r.name, unit:unit, qty:r.qty, short:Math.max(0,need), cost:cost, parts:parts };
+    var short = Math.max(0, need);
+    if(short > 1e-9 && manualPrice > 0){
+      var mc = manualPrice * short;
+      parts.push({ manual:true, take:short, unit:unit, cost:mc, unitPrice:manualPrice });
+      cost += mc; short = 0;
+    }
+    return { name:r.name, unit:unit, qty:r.qty, short:short, cost:cost, parts:parts, manualPrice:manualPrice };
   });
 }
 
@@ -514,7 +523,7 @@ function addMeal(date, dish, people, reqs, slot, time, memberIds){
     id: uid(), date: date || today(), slot: slot || '', time: time || '', dish: dish || '一餐', people: people,
     members: ids,
     total: total, perPerson: Math.round(total/people*100)/100,
-    items: res.map(function(r){ return { name:r.name, qty:r.qty, unit:r.unit, cost:Math.round(r.cost*100)/100 }; })
+    items: res.map(function(r){ return { name:r.name, qty:r.qty, unit:r.unit, cost:Math.round(r.cost*100)/100, price:r.manualPrice ? Math.round(r.manualPrice*100)/100 : 0 }; })
   };
   state.meals.push(meal);
   state.settings.people = people;
@@ -712,7 +721,9 @@ function render(){
     if(tab === 'meal') bindMeal();
     if(tab === 'records'){
       var sel = document.getElementById('rec-month');
-      if(sel) sel.addEventListener('change', function(){ recMonth = sel.value; render(); });
+      if(sel) sel.addEventListener('change', function(){ recMonth = sel.value || ''; render(); });
+      var clr = document.getElementById('rec-month-clear');
+      if(clr) clr.addEventListener('click', function(){ recMonth = ''; render(); });
     }
   }catch(e){
     $app.innerHTML = '<div class="panel"><h2>页面出错</h2><div class="tips">' + esc(e.message) + '</div></div>';
@@ -894,15 +905,16 @@ function viewMeal(){
     + '<div class="rows" id="rows">' + rowHTML('','','') + '</div>'
     + '<div><button class="sm" data-act="addRow">+ 再加一样食材</button></div>'
     + '<datalist id="foodlist">' + names.map(function(n){ return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>'
-    + '<div class="tips">同名食材有多批时，自动从最早那批扣，扣完接着扣下一批。库存不够会提示，但照样按现有库存记账。</div>'
+    + '<div class="tips">同名食材有多批时，自动从最早那批扣，扣完接着扣下一批。不在库存里的（外面吃的菜）在「单价」栏填价，就按手填价计入这餐成本；不填则按 0 记。</div>'
     + '</div>'
     + '<div id="previewBox"></div>';
 }
-function rowHTML(name, qty, unit){
+function rowHTML(name, qty, unit, price){
   return '<div class="rowline" data-row>'
     + '<input class="r-name" list="foodlist" placeholder="食材名" value="' + esc(name) + '">'
     + '<input class="r-qty" type="number" step="any" min="0" placeholder="用量" value="' + esc(qty) + '">'
     + '<input class="r-unit" placeholder="单位" value="' + esc(unit) + '">'
+    + '<input class="r-price" type="number" step="any" min="0" placeholder="单价(选填)" value="' + esc(price) + '">'
     + '<button class="x" data-act="delRow" title="删掉这行">×</button>'
     + '</div>';
 }
@@ -910,7 +922,8 @@ function readRows(){
   return Array.prototype.map.call(document.querySelectorAll('#rows [data-row]'), function(r){
     return { name: r.querySelector('.r-name').value.trim(),
       qty: parseFloat(r.querySelector('.r-qty').value) || 0,
-      unit: r.querySelector('.r-unit').value.trim() };
+      unit: r.querySelector('.r-unit').value.trim(),
+      price: parseFloat(r.querySelector('.r-price').value) || 0 };
   }).filter(function(r){ return r.name && r.qty > 0; });
 }
 function defaultMemberIds(){
@@ -987,8 +1000,10 @@ function doPreview(){
     + res.map(function(r){
         return '<div class="pline"><div class="ph"><b>' + esc(r.name) + '</b><span>' + num(r.qty) + ' ' + esc(r.unit) + ' · ' + money(r.cost) + '</span></div>'
           + '<div class="sub">' + (r.parts.length
-              ? r.parts.map(function(p){ return '从 ' + p.date.slice(5) + ' 批次扣 ' + num(p.take) + esc(p.unit) + '（' + price(p.unitPrice) + '/' + esc(p.unit) + '）'; }).join('；')
-              : '库存里没有这个食材，成本按 0 记') + '</div></div>';
+              ? r.parts.map(function(p){ return p.manual
+                  ? '手填价 ' + num(p.take) + esc(p.unit) + '（' + price(p.unitPrice) + '/' + esc(p.unit) + '，不在库存）'
+                  : '从 ' + p.date.slice(5) + ' 批次扣 ' + num(p.take) + esc(p.unit) + '（' + price(p.unitPrice) + '/' + esc(p.unit) + '）'; }).join('；')
+              : '库存里没有这个食材，成本按 0 记（可在单价栏填价）') + '</div></div>';
       }).join('')
     + '<div class="sumrow"><span class="lbl">这餐总额（成本）</span><span class="big">' + money(total) + '</span></div>'
     + '<div class="split"><div class="sp">人数 <b>' + people + '</b></div>'
@@ -1202,13 +1217,9 @@ function viewRecords(){
   var done = shared.filter(function(m){ return sm[m.id] && sm[m.id].settled; });
   var doneSum = done.reduce(function(a,m){ return a + m.total; },0);
 
-  function monthLabel(mk){ var p = mk.split('-'); return p[0] + '年' + (+p[1]) + '月'; }
-  var monthOpts = '<option value="">全部月份</option>' + months.map(function(mk){
-    return '<option value="' + mk + '"' + (mk === recMonth ? ' selected' : '') + '>' + esc(monthLabel(mk)) + '</option>';
-  }).join('');
-
-  var html = '<div class="panel" style="margin-top:0;padding:14px 18px"><div class="fld" style="max-width:230px"><label>按月份筛选</label>'
-    + '<select id="rec-month">' + monthOpts + '</select></div></div>';
+  var html = '<div class="fld" style="max-width:260px;margin-bottom:14px"><label>按月份筛选</label>'
+    + '<div style="display:flex;gap:8px;align-items:center"><input type="month" id="rec-month" value="' + esc(recMonth) + '">'
+    + '<button class="sm ghost" id="rec-month-clear" type="button">全部</button></div></div>';
   html += '<div class="grid stats stats3">'
     + '<div class="stat c"><div class="k">' + (recMonth ? '本月总额' : '累计总额') + '</div><div class="v">' + money(mt) + '</div><div class="s">' + filtered.length + ' 餐</div></div>'
     + '<div class="stat g"><div class="k">' + (recMonth ? '本月我该付' : '累计我该付') + '</div><div class="v">' + money(my) + '</div><div class="s">按人数拆分后我那份</div></div>'
