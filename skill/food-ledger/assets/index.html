@@ -131,6 +131,13 @@
   .pchip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:20px;padding:6px 12px;font-size:13px;color:var(--ink2);cursor:pointer}
   .pchip input{position:absolute;opacity:0;width:0;height:0}
   .pchip.on{background:var(--green-s);border-color:#CFE1D5;color:var(--green);font-weight:500}
+  .monthbtn{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;font-family:inherit;font-size:14px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);cursor:pointer}
+  .monthbtn .caret{color:var(--muted)}
+  .mmpick{display:flex;flex-direction:column;gap:14px;margin-top:10px}
+  .mmyear .my{font-size:12.5px;color:var(--muted);margin-bottom:6px}
+  .mchips{display:flex;flex-wrap:wrap;gap:8px}
+  .mchip{border:1px solid var(--line);background:#fff;border-radius:20px;padding:7px 14px;font-size:13px;color:var(--ink2);cursor:pointer}
+  .mchip.on{background:var(--green-s);border-color:#CFE1D5;color:var(--green);font-weight:600}
   .rowline{display:grid;grid-template-columns:1.6fr .7fr .7fr 34px;gap:8px;align-items:center}
   #rows .rowline{grid-template-columns:1.6fr .7fr .7fr .85fr 34px}
   .rowline .x{border:none;background:#F7F2E9;border-radius:9px;color:var(--muted);width:34px;height:36px;line-height:1;font-size:16px;padding:0}
@@ -212,8 +219,10 @@
 
   @media(max-width:820px){
     .stats{grid-template-columns:repeat(2,1fr)}
-    .stats3{grid-template-columns:repeat(2,1fr)}
-    .stats3 .stat:nth-child(3){grid-column:span 2}
+    .stats3{grid-template-columns:repeat(3,1fr)}
+    .stats3 .stat{padding:11px 10px}
+    .stats3 .stat .v{font-size:19px}
+    .stats3 .stat .k{font-size:11px}
     .two{grid-template-columns:1fr}
     .form{grid-template-columns:repeat(2,1fr)}
     .span2{grid-column:span 2}
@@ -321,6 +330,13 @@ function today(){ return fmtDate(new Date()); }
 function shiftDays(n){ var d = new Date(); d.setDate(d.getDate()+n); return fmtDate(d); }
 function monthKey(s){ return String(s||'').slice(0,7); }
 function thisMonth(){ return today().slice(0,7); }
+function availableMonths(){
+  var set = {};
+  state.meals.forEach(function(m){ set[monthKey(m.date)] = 1; });
+  set[thisMonth()] = 1;
+  return Object.keys(set).sort().reverse();
+}
+function monthLabel(mk){ var p = mk.split('-'); return p[0] + '年' + (+p[1]) + '月'; }
 function uid(){ return Date.now() + Math.floor(Math.random()*1000); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 
@@ -719,12 +735,6 @@ function render(){
     if(tab === 'records')   body = viewRecords();
     $app.innerHTML = banner + body;
     if(tab === 'meal') bindMeal();
-    if(tab === 'records'){
-      var sel = document.getElementById('rec-month');
-      if(sel) sel.addEventListener('change', function(){ recMonth = sel.value || ''; render(); });
-      var clr = document.getElementById('rec-month-clear');
-      if(clr) clr.addEventListener('click', function(){ recMonth = ''; render(); });
-    }
   }catch(e){
     $app.innerHTML = '<div class="panel"><h2>页面出错</h2><div class="tips">' + esc(e.message) + '</div></div>';
   }
@@ -1114,6 +1124,25 @@ function memberRowHTML(m){
     + (m.me ? '<span></span>' : '<button class="x" data-act="memberDel" title="删掉这位">×</button>')
     + '</div>';
 }
+function openMonthPicker(){
+  var months = availableMonths();
+  var byYear = {};
+  months.forEach(function(mk){ var y = mk.slice(0,4); (byYear[y] = byYear[y] || []).push(mk); });
+  var years = Object.keys(byYear).sort().reverse();
+  $modal.innerHTML = '<h3>按月份筛选</h3>'
+    + '<div class="mmpick">'
+    + '<button type="button" class="mchip' + (!recMonth ? ' on' : '') + '" data-mk="">全部月份</button>'
+    + years.map(function(y){
+        return '<div class="mmyear"><div class="my">' + y + '年</div><div class="mchips">'
+          + byYear[y].map(function(mk){
+              return '<button type="button" class="mchip' + (mk === recMonth ? ' on' : '') + '" data-mk="' + mk + '">' + (+mk.split('-')[1]) + '月</button>';
+            }).join('') + '</div></div>';
+      }).join('')
+    + '</div>'
+    + '<div class="foot"><button class="ghost" data-act="closeModal">关闭</button></div>';
+  $mask.classList.remove('hidden');
+}
+
 function openMembers(){
   var led = debtLedger();
   $modal.innerHTML = '<h3>成员</h3>'
@@ -1200,11 +1229,7 @@ function mealRow(m, st){
 
 function viewRecords(){
   var all = state.meals.slice().sort(function(a,b){ return b.date.localeCompare(a.date) || b.id - a.id; });
-  var monthSet = {};
-  all.forEach(function(m){ monthSet[monthKey(m.date)] = 1; });
-  var months = Object.keys(monthSet).sort().reverse();
-  var curMk = monthKey(today());
-  if(months.indexOf(curMk) < 0) months.unshift(curMk);
+  var months = availableMonths();
   if(recMonth && months.indexOf(recMonth) < 0) recMonth = '';
   var filtered = recMonth ? all.filter(function(m){ return monthKey(m.date) === recMonth; }) : all;
   var mt = filtered.reduce(function(a,m){ return a + m.total; },0);
@@ -1217,13 +1242,13 @@ function viewRecords(){
   var done = shared.filter(function(m){ return sm[m.id] && sm[m.id].settled; });
   var doneSum = done.reduce(function(a,m){ return a + m.total; },0);
 
+  var monthText = recMonth ? monthLabel(recMonth) : '全部月份';
   var html = '<div class="fld" style="max-width:260px;margin-bottom:14px"><label>按月份筛选</label>'
-    + '<div style="display:flex;gap:8px;align-items:center"><input type="month" id="rec-month" value="' + esc(recMonth) + '">'
-    + '<button class="sm ghost" id="rec-month-clear" type="button">全部</button></div></div>';
+    + '<button type="button" class="monthbtn" data-act="openMonthPicker"><span>' + esc(monthText) + '</span><span class="caret">▾</span></button></div>';
   html += '<div class="grid stats stats3">'
     + '<div class="stat c"><div class="k">' + (recMonth ? '本月总额' : '累计总额') + '</div><div class="v">' + money(mt) + '</div><div class="s">' + filtered.length + ' 餐</div></div>'
     + '<div class="stat g"><div class="k">' + (recMonth ? '本月我该付' : '累计我该付') + '</div><div class="v">' + money(my) + '</div><div class="s">按人数拆分后我那份</div></div>'
-    + '<div class="stat"><div class="k">待收（别人还欠我 · 全部未收）</div><div class="v" style="color:' + (rest > 0 ? 'var(--clay)' : 'var(--ink)') + '">' + money(rest) + '</div>'
+    + '<div class="stat"><div class="k">待收（未收）</div><div class="v" style="color:' + (rest > 0 ? 'var(--clay)' : 'var(--ink)') + '">' + money(rest) + '</div>'
     + '<div class="s">' + (rest > 0 ? open.length + ' 餐没结' : '全结清了') + '</div></div>'
     + '</div>';
 
@@ -1259,7 +1284,7 @@ function viewRecords(){
       + '<table class="rec"><tbody>' + done.map(function(m){ return mealRow(m, sm[m.id]); }).join('') + '</tbody></table>'
       + '</details>';
   }
-  html += '<div class="totline"><span>合计（' + all.length + ' 餐）</span><b>' + money(all.reduce(function(a,m){ return a + m.total; },0)) + '</b></div>';
+  html += '<div class="totline"><span>合计（' + filtered.length + ' 餐）</span><b>' + money(filtered.reduce(function(a,m){ return a + m.total; },0)) + '</b></div>';
 
   if(state.waste.length){
     html += '<h2 style="margin-top:22px;font-size:14px">报废记录 <span class="tagline">不计入餐费</span></h2>'
@@ -1541,10 +1566,13 @@ document.getElementById('tabs').addEventListener('click', function(e){
 });
 
 document.addEventListener('click', function(e){
+  var mchip = e.target.closest('.mchip');
+  if(mchip){ recMonth = mchip.dataset.mk || ''; closeModal(); render(); return; }
   var el = e.target.closest('[data-act]');
   if(!el) return;
   var act = el.dataset.act;
 
+  if(act === 'openMonthPicker'){ openMonthPicker(); return; }
   if(act === 'go'){ tab = el.dataset.tab; render(); window.scrollTo({top:0, behavior:'smooth'}); return; }
 
   if(act === 'invFilter'){ invFilter = el.dataset.f; render(); return; }
