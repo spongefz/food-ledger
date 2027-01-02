@@ -153,6 +153,8 @@
   .sumrow .lbl{color:var(--ink2);font-size:14px}
   .sumrow .big{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--ink)}
   .split{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap}
+  .det-split{flex-wrap:nowrap}
+  .det-split .sp{flex:1 1 0;min-width:0;text-align:center}
   .sp{background:#fff;border:1px solid #DCE9E0;border-radius:11px;padding:8px 14px;font-size:13px;color:var(--ink2)}
   .sp b{font-size:17px;font-variant-numeric:tabular-nums;color:var(--green);margin-left:6px}
   .warn{margin-top:10px;background:#FDF3EC;border:1px solid #F2D9C8;color:#9C4B22;border-radius:10px;padding:8px 12px;font-size:13px}
@@ -1346,7 +1348,7 @@ function openMealDetail(id){
     + '<div class="preview" style="margin-top:0">'
     + rows
     + '<div class="sumrow"><span class="lbl">这餐总额</span><span class="big">' + money(m.total) + '</span></div>'
-    + '<div class="split"><div class="sp">人均 <b>' + money(m.perPerson) + '</b></div>' + debtSp + '</div>'
+    + '<div class="split det-split"><div class="sp">人均 <b>' + money(m.perPerson) + '</b></div>' + debtSp + '</div>'
     + '</div>'
     + '<div class="foot"><button class="ghost" data-act="closeModal">关闭</button></div>';
   $mask.classList.remove('hidden');
