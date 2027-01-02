@@ -348,6 +348,7 @@ function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ re
    每个块有唯一 id，入过就记进 state.applied，不会重复。
    ========================================================= */
 var PENDING_MEALS = [];
+var PENDING_MEAL_FIXES = [];
 var PENDING = [];
 
 /* =========================================================
@@ -1413,6 +1414,34 @@ function applyPendingItems(){
   return { added:added, skipped:skipped };
 }
 
+/* 已入过库的餐次做小修（改食材名、改菜名），每条也记进 applied，只跑一次 */
+function applyMealFixes(){
+  if(!PENDING_MEAL_FIXES || !PENDING_MEAL_FIXES.length) return 0;
+  var applied = state.applied || [];
+  var n = 0;
+  PENDING_MEAL_FIXES.forEach(function(fx){
+    if(applied.indexOf(fx.id) >= 0) return;
+    applied.push(fx.id);
+    var hit = state.meals.filter(function(x){
+      if(fx.mealId && String(x.id) === String(fx.mealId)) return true;
+      if(fx.date && x.date === fx.date && (!fx.slot || x.slot === fx.slot)) return true;
+      return false;
+    });
+    hit.forEach(function(m){
+      (m.items || []).forEach(function(it){
+        if(fx.itemFrom && (norm(it.name) === norm(fx.itemFrom) || (fx.itemTo && norm(it.name) === norm(fx.itemTo)))){
+          if(fx.itemTo) it.name = fx.itemTo;
+        }
+      });
+      if(fx.dishFrom && fx.dishTo && (m.dish === fx.dishFrom || m.dish === fx.dishTo)) m.dish = fx.dishTo;
+      n++;
+    });
+  });
+  state.applied = applied;
+  save();
+  return n;
+}
+
 /* 把 PENDING_MEALS 里还没入过的餐次记进餐次记录（会按先买先扣减库存） */
 function applyPendingMeals(){
   if(!PENDING_MEALS || !PENDING_MEALS.length) return null;
@@ -1855,6 +1884,7 @@ window.addEventListener('error', function(e){
 
 var pend = applyPendingItems();
 var pmeal = applyPendingMeals();
+applyMealFixes();
 var prec = applyPendingRecipes();
 var ppay = applyPendingPayments();
 if(pend && pend.added){ tab = 'inventory'; }
