@@ -775,7 +775,7 @@ function viewOverview(){
     + '<div class="stat"><div class="k">在库食材</div><div class="v">' + kinds + ' <span style="font-size:13px;color:#8B8274">种</span></div><div class="s">共 ' + state.batches.filter(function(b){ return b.remaining > 1e-9; }).length + ' 个批次</div></div>'
     + '<div class="stat c"><div class="k">累计餐费成本</div><div class="v">' + money(monthTotal) + '</div><div class="s">' + ms.length + ' 餐 · 平均 ' + (ms.length ? money(monthTotal/ms.length) : '¥0.00') + ' / 餐</div></div>'
     + '<div class="stat"><div class="k">待收（别人还欠我）</div><div class="v" style="color:' + (totalRest() > 0 ? 'var(--clay)' : 'var(--ink)') + '">' + money(totalRest()) + '</div>'
-    + '<div class="s">本月我吃了 ' + money(myShare) + '</div></div>'
+    + '<div class="s">本月我花费 ' + money(myShare) + '</div></div>'
     + '</div>';
 
   html += '<div class="two" style="margin-top:14px">';
@@ -1247,7 +1247,7 @@ function viewRecords(){
     + '<button type="button" class="monthbtn" data-act="openMonthPicker"><span>' + esc(monthText) + '</span><span class="caret">▾</span></button></div>';
   html += '<div class="grid stats stats3">'
     + '<div class="stat c"><div class="k">' + (recMonth ? '本月总额' : '累计总额') + '</div><div class="v">' + money(mt) + '</div><div class="s">' + filtered.length + ' 餐</div></div>'
-    + '<div class="stat g"><div class="k">' + (recMonth ? '本月我吃了' : '累计我吃了') + '</div><div class="v">' + money(my) + '</div><div class="s">按人数拆分后我那份</div></div>'
+    + '<div class="stat g"><div class="k">' + (recMonth ? '本月我花费' : '累计我花费') + '</div><div class="v">' + money(my) + '</div><div class="s">按人数拆分后我那份</div></div>'
     + '<div class="stat"><div class="k">待收（未收）</div><div class="v" style="color:' + (rest > 0 ? 'var(--clay)' : 'var(--ink)') + '">' + money(rest) + '</div>'
     + '<div class="s">' + (rest > 0 ? open.length + ' 餐没结' : '全结清了') + '</div></div>'
     + '</div>';
@@ -1336,18 +1336,17 @@ function openMealDetail(id){
   var rows = m.items.map(function(i){
     return '<div class="pline"><div class="ph"><b>' + esc(i.name) + '</b><span>' + num(i.qty) + ' ' + esc(i.unit) + ' · ' + money(i.cost) + '</span></div></div>';
   }).join('');
-  var debtLine = '';
+  var debtSp = '';
   if(st){
-    debtLine = st.settled ? '<div class="sub">已结清</div>'
-      : '<div class="sub">待收 ' + money(st.rest) + (st.who ? ' · ' + esc(st.who) : '') + '</div>';
+    debtSp = st.settled ? '<div class="sp">状态 <b>已结清</b></div>'
+      : '<div class="sp">待收 <b>' + money(st.rest) + '</b>' + (st.who ? ' <span style="font-weight:400;color:var(--muted)">· ' + esc(st.who) + '</span>' : '') + '</div>';
   }
   $modal.innerHTML = '<h3>' + esc(m.dish) + '</h3>'
     + '<p class="hint">' + esc(head) + (who ? ' · 一起吃：' + esc(who) : '') + ' · ' + m.people + ' 人</p>'
     + '<div class="preview" style="margin-top:0">'
     + rows
     + '<div class="sumrow"><span class="lbl">这餐总额</span><span class="big">' + money(m.total) + '</span></div>'
-    + '<div class="split"><div class="sp">人均 <b>' + money(m.perPerson) + '</b></div></div>'
-    + debtLine
+    + '<div class="split"><div class="sp">人均 <b>' + money(m.perPerson) + '</b></div>' + debtSp + '</div>'
     + '</div>'
     + '<div class="foot"><button class="ghost" data-act="closeModal">关闭</button></div>';
   $mask.classList.remove('hidden');
